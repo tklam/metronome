@@ -253,6 +253,35 @@ impl Mesh {
         self.grid(base, m as u32, cols as u32 + 1);
     }
 
+    /// A surface given by a function of t (0 to 1) and a (-1 to 1). `out` says which side is the outside.
+    #[allow(clippy::too_many_arguments)]
+    fn sheet(
+        &mut self,
+        rows: usize,
+        cols: usize,
+        at: impl Fn(f32, f32) -> V3,
+        out: impl Fn(f32, V3) -> V3,
+        mat: f32,
+        colour: impl Fn(f32, f32) -> V3,
+        w: Weights,
+    ) {
+        let base = self.count();
+        for i in 0..rows {
+            let t = i as f32 / (rows - 1) as f32;
+            for j in 0..cols {
+                let a = j as f32 / (cols - 1) as f32 * 2.0 - 1.0;
+                // Stay off the very ends, where the surface pinches to a point.
+                let (tn, an) = (t.clamp(0.01, 0.985), a.clamp(-0.985, 0.985));
+                let e = 0.012;
+                let n = (at(tn + e, an) - at(tn - e, an)).cross(at(tn, an + e) - at(tn, an - e)).norm();
+                let p = at(t, a);
+                let n = if n.dot(out(t, p)) < 0.0 { -n } else { n };
+                self.vert(p, n, colour(t, a), (a, t), mat, 1.0, &w);
+            }
+        }
+        self.grid(base, rows as u32, cols as u32);
+    }
+
     fn ball(&mut self, c: V3, r: V3, mat: f32, colour: impl Fn(V3) -> V3, w: Weights) {
         let base = self.count();
         let (rows, cols) = if self.fine { (36u32, 52u32) } else { (16, 24) };
@@ -369,7 +398,7 @@ impl Mesh {
             let p = t[0] + (t[1] - t[0]) * a + (t[2] - t[0]) * b;
             let len = length(p);
             let gap = len * if self.fine { 0.225 } else { 0.245 };
-            if eyes.iter().any(|e| (p - *e).len() < 0.047) || (p.2 > 0.33 && (p.0 / 0.064).hypot((p.1 - 1.065) / 0.098) < 1.0) {
+            if eyes.iter().any(|e| (p - *e).len() < 0.047) || (p.2 > 0.33 && (p.0 / (0.056 + 0.014 * smooth(1.08, 1.13, p.1))).hypot((p.1 - 1.068) / 0.108) < 1.0) {
                 continue;
             }
             let key = ((p.0 / CELL).floor() as i32, (p.1 / CELL).floor() as i32, (p.2 / CELL).floor() as i32);
@@ -562,45 +591,74 @@ impl Mesh {
 
     fn face(&mut self) {
         let one = |b: usize| [(b, 1.0), (b, 0.0), (b, 0.0), (b, 0.0)];
-        let bezier = |a: V3, b: V3, c: V3, n: usize| -> Vec<V3> {
-            (0..n)
-                .map(|i| {
-                    let t = i as f32 / (n - 1) as f32;
-                    a.mix(b, t).mix(b.mix(c, t), t)
-                })
-                .collect()
-        };
         let x = v(1.0, 0.0, 0.0);
-        let (horn, pale, skin) = (hex(0xd3a096), hex(0xe6bfb2), hex(0xbd8a80));
-        // Upper mandible: a deep hook that starts at eye level, set into the face.
-        self.tube(
-            &bezier(v(0.0, 1.098, 0.325), v(0.0, 1.150, 0.512), v(0.0, 0.950, 0.436), 40),
-            |t, _| {
-                let k = (1.0 - t.powf(1.9)).max(0.0).powf(0.72);
-                (0.003 + 0.070 * k, 0.003 + 0.076 * k)
-            },
-            x,
-            40,
-            HORN,
-            |t, _| horn.mix(pale, smooth(0.1, 0.6, t)).mix(hex(0xc79a8e), smooth(0.8, 1.0, t)),
-            one(HEAD),
-        );
-        // Lower mandible, mostly hidden until the beak opens.
-        self.tube(
-            &bezier(v(0.0, 1.026, 0.325), v(0.0, 0.984, 0.396), v(0.0, 1.022, 0.420), 20),
-            |t, _| (0.047 * (1.0 - t * t).max(0.0).sqrt() + 0.004, 0.038 * (1.0 - t * t).max(0.0).sqrt() + 0.003),
-            x,
-            28,
-            HORN,
-            |_, _| horn,
-            one(JAW),
-        );
-        self.ball(v(0.0, 1.028, 0.360), v(0.024, 0.012, 0.045), SKIN, |_| hex(0x8a5c58), one(JAW)); // tongue
-        // Cere with nostrils.
-        for s in [1.0, -1.0] {
-            self.ball(v(0.028 * s, 1.166, 0.392), v(0.034, 0.022, 0.028), SKIN, |_| skin.mix(pale, 0.35), one(HEAD));
-            self.ball(v(0.031 * s, 1.173, 0.4175), v(0.0075, 0.0065, 0.006), SKIN, |_| hex(0x4a2c28), one(HEAD));
-        }
+        // The beak, from profiles measured on photographs, each point as (height, depth).
+        let along = |keys: &[(f32, f32, f32)], t: f32| {
+            let k = keys.iter().rposition(|k| k.0 <= t).unwrap_or(0).min(keys.len() - 2);
+            let at = |i: i32| keys[(k as i32 + i).clamp(0, keys.len() as i32 - 1) as usize];
+            let (a, b, c, d) = (at(-1), at(0), at(1), at(2));
+            let u = (t - b.0) / (c.0 - b.0);
+            // Cubic Hermite through the keys.
+            let curve = |p: fn((f32, f32, f32)) -> f32| {
+                let (m0, m1) = ((p(c) - p(a)) / (c.0 - a.0) * (c.0 - b.0), (p(d) - p(b)) / (d.0 - b.0) * (c.0 - b.0));
+                let (u2, u3) = (u * u, u * u * u);
+                p(b) * (2.0 * u3 - 3.0 * u2 + 1.0) + m0 * (u3 - 2.0 * u2 + u) + p(c) * (3.0 * u2 - 2.0 * u3) + m1 * (u3 - u2)
+            };
+            v(0.0, curve(|k| k.1), curve(|k| k.2))
+        };
+        // Ridge of the upper beak, and its cutting edge with the notch before the hook.
+        let ridge = [(0.0, 1.190, 0.368), (0.18, 1.168, 0.424), (0.38, 1.120, 0.463), (0.58, 1.064, 0.480), (0.78, 1.002, 0.474), (0.92, 0.956, 0.455), (1.0, 0.932, 0.440)];
+        let edge = [(0.0, 1.050, 0.318), (0.30, 1.033, 0.358), (0.54, 1.010, 0.392), (0.67, 0.990, 0.411), (0.76, 0.994, 0.425), (0.88, 0.964, 0.434), (1.0, 0.931, 0.438)];
+        let upper_width = |t: f32| 0.001 + 0.074 * (1.0 - t.powf(2.1)).max(0.0).powf(0.80);
+        let (rose, ivory, skin) = (hex(0xd58f84), hex(0xe9cbb9), hex(0xd79f97));
+        // a runs from one cutting edge (-1) over the ridge (0) to the other (1).
+        let upper = |t: f32, a: f32| {
+            let (top, low) = (along(&ridge, t), along(&edge, t));
+            let q = a.abs() * std::f32::consts::FRAC_PI_2;
+            // Broad and flat across the root, narrowing to a ridge towards the tip.
+            let broad = 0.66 + 0.24 * smooth(0.10, 0.65, t);
+            top.mix(low, 1.0 - q.cos().max(0.0).powf(0.86)) + x * (a.signum() * upper_width(t) * q.sin().powf(broad))
+        };
+        let palate = |t: f32, a: f32| {
+            let (top, low) = (along(&ridge, t), along(&edge, t));
+            low.mix(top, 0.42 * (1.0 - a * a)) + x * (a * upper_width(t) * 0.985)
+        };
+        let inside = |t: f32| along(&ridge, t).mix(along(&edge, t), 0.6);
+        let (rows, cols) = if self.fine { (64, 48) } else { (30, 22) };
+        self.sheet(rows, cols, upper, |t, p| p - inside(t), HORN, |t, a| {
+            let worn = smooth(0.35, 1.0, t).max(0.8 * smooth(0.80, 1.0, a.abs()) * smooth(0.1, 0.5, t));
+            rose.mix(ivory, 0.12 + 0.88 * worn)
+        }, one(HEAD));
+        self.sheet(rows, cols / 2, palate, |t, p| inside(t) - p - v(0.0, 0.2, 0.0), SKIN, |t, a| hex(0x6e3f3c).mix(rose, smooth(0.75, 1.0, a.abs()).max(smooth(0.7, 0.9, t))), one(HEAD));
+
+        // The lower beak is a cup. Its rim runs just inside the cutting edge, so the mouth shuts to a seam.
+        let rim = [(0.0, 1.048, 0.318), (0.45, 1.030, 0.358), (0.80, 1.012, 0.394), (1.0, 1.001, 0.422)];
+        let keel = [(0.0, 0.968, 0.318), (0.40, 0.949, 0.368), (0.75, 0.950, 0.404), (1.0, 0.984, 0.425)];
+        let lower_width = |t: f32| 0.002 + 0.064 * (1.0 - t.powf(2.8)).max(0.0).sqrt();
+        let lower = |t: f32, a: f32| {
+            let q = a.abs() * std::f32::consts::FRAC_PI_2;
+            along(&keel, t).mix(along(&rim, t), 1.0 - q.cos().max(0.0).powf(0.9)) + x * (a.signum() * lower_width(t) * q.sin().powf(0.85))
+        };
+        let floor = |t: f32, a: f32| along(&rim, t).mix(along(&keel, t), 0.45 * (1.0 - a * a)) + x * (a * lower_width(t) * 0.97);
+        let middle = |t: f32| along(&rim, t).mix(along(&keel, t), 0.4);
+        self.sheet(rows / 2, cols, lower, |t, p| p - middle(t), HORN, |t, a| rose.mix(ivory, 0.15 + 0.6 * smooth(0.5, 1.0, t).max(smooth(0.7, 1.0, a.abs()))), one(JAW));
+        self.sheet(rows / 2, cols / 2, floor, |_, _| v(0.0, 1.0, 0.0), SKIN, |_, a| hex(0x6e3f3c).mix(rose, smooth(0.75, 1.0, a.abs())), one(JAW));
+        self.ball(v(0.0, 1.010, 0.362), v(0.026, 0.011, 0.036), SKIN, |_| hex(0x8a5c58), one(JAW)); // tongue
+
+        // Cere: a low, soft band over the root of the beak, swollen around two nostril pits.
+        const BAND: f32 = 0.27;
+        let nostril = |u: f32, a: f32| ((a.abs() - 0.29) / 0.085).hypot((u - 0.60) / 0.17);
+        let cere = |u: f32, a: f32| {
+            let p = upper(BAND * u, a * 0.90);
+            let d = nostril(u, a);
+            let band = 0.0070 * (1.0 - (2.0 * u - 1.0).powi(4)).max(0.0) * (1.0 - a.powi(6)) - 0.0015;
+            let lift = band + 0.0040 * (-d * d * 0.22).exp() - 0.0070 * smooth(1.15, 0.35, d);
+            p + (p - inside(BAND * u)).norm() * lift
+        };
+        let (r, c) = if self.fine { (44, 110) } else { (26, 64) };
+        self.sheet(r, c, cere, |t, p| p - inside(BAND * t), HORN, |t, a| {
+            skin.mix(rose, 0.6 * t).mix(hex(0x3d1f1c), smooth(1.12, 0.70, nostril(t, a)))
+        }, one(HEAD));
         for (s, bone) in [(1.0, EYE_L), (-1.0, EYE_R)] {
             let c = eye_centre(s);
             let n = grad(c.mix(eye_surface(s), 1.0));

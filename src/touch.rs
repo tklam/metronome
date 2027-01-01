@@ -18,7 +18,7 @@ pub fn hit(rig: &Rig, pose: &Pose, eye: V3, dir: V3) -> Option<(Part, V3)> {
     let g = rig.solve(pose);
     let mut spots = vec![
         (Part::Head, HEAD, v(0.0, 1.11, 0.17), 0.275),
-        (Part::Beak, HEAD, v(0.0, 1.03, 0.50), 0.11),
+        (Part::Beak, HEAD, v(0.0, 1.05, 0.43), 0.115),
         (Part::Belly, CHEST, v(0.0, 0.66, 0.02), 0.36),
         (Part::Belly, PELVIS, v(0.0, 0.36, -0.08), 0.33),
         (Part::Tail, TAIL, v(0.0, 0.00, -0.62), 0.12),
@@ -35,10 +35,12 @@ pub fn hit(rig: &Rig, pose: &Pose, eye: V3, dir: V3) -> Option<(Part, V3)> {
             let to = g[bone].point(at) - eye;
             let along = to.dot(dir);
             let miss2 = to.dot(to) - along * along;
-            (along > 0.0 && miss2 < r * r).then(|| (along - (r * r - miss2).sqrt(), part))
+            // The beak stands out from the head's round zone only a little, so let it win when close.
+            let edge = if part == Part::Beak { 0.16 } else { 0.0 };
+            (along > 0.0 && miss2 < r * r).then(|| (along - (r * r - miss2).sqrt(), edge, part))
         })
-        .min_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(t, part)| (part, eye + dir * t))
+        .min_by(|a, b| (a.0 - a.1).total_cmp(&(b.0 - b.1)))
+        .map(|(t, _, part)| (part, eye + dir * t))
 }
 
 /// Mood that outlasts the touch itself: everything eases in and out.
@@ -172,7 +174,7 @@ impl Touch {
             p = p.add(
                 match part {
                     // A soft nibble.
-                    Part::Beak => Pose { beak: (t * 24.0).sin().abs(), neck_pitch: 0.16, head_pitch: -0.10, body: v(0.0, 0.0, 0.02), ..Pose::default() },
+                    Part::Beak => Pose { beak: (t * 13.0).sin().abs(), neck_pitch: 0.16, head_pitch: -0.10, body: v(0.0, 0.0, 0.02), ..Pose::default() },
                     // Peers down at the spot.
                     Part::Belly => Pose { neck_pitch: 0.42, head_pitch: 0.45, body: v(0.0, 0.015, -0.02), fluff: 0.9, ..Pose::default() },
                     Part::Wing(s) => Pose { wing_open: 0.30 * (0.6 + 0.4 * (t * 26.0).cos()), body: v(-0.05 * s, 0.0, 0.0), head_yaw: 0.8 * s, ..Pose::default() },

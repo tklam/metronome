@@ -155,7 +155,7 @@ impl Rig {
         local[CHEST] = M::euler(p.chest_pitch + 0.25 * nod, p.chest_roll, 0.0);
         local[NECK] = M::at(v(0.0, p.neck_up + 0.03 * bow, 0.07 * bow)) * M::euler(p.neck_pitch - 0.25 * nod, p.neck_roll, p.head_yaw * 0.4);
         local[HEAD] = M::at(v(0.0, 0.02 * bow, 0.05 * bow)) * M::euler(p.head_pitch, p.head_roll, p.head_yaw * 0.6);
-        local[JAW] = M::euler(p.beak * 0.42, 0.0, 0.0);
+        local[JAW] = M::euler(p.beak * 0.55, 0.0, 0.0);
         for e in [EYE_L, EYE_R] {
             local[e] = M::scale(v(1.0, 1.0 - 0.94 * p.blink, 1.0));
         }
