@@ -120,8 +120,8 @@ fn body_weights(p: V3) -> Weights {
 // paler below, greyer on the back, with cobalt behind the eye, on rump and wing.
 
 fn plumage(p: V3) -> V3 {
-    let (face, crown, belly) = (hex(0x45aca6), hex(0x3a938d), hex(0x8fc9c0));
-    let (breast, back, cobalt) = (hex(0x66b9b0), hex(0x4b8783), hex(0x2a44b0));
+    let (face, crown, belly) = (hex(0x429caf), hex(0x378696), hex(0x8dc6cb));
+    let (breast, back, cobalt) = (hex(0x64b1bb), hex(0x497e89), hex(0x2a44b0));
     let front = smooth(-0.12, 0.20, p.2 - 0.25 * (p.1 - 0.6));
     let low = belly.mix(breast, smooth(0.30, 0.80, p.1));
     let trunk = back.mix(low, front);
@@ -437,7 +437,7 @@ impl Mesh {
             let k = x - i as f32;
             [(bone + 1 + i, (1.0 - k) * (1.0 - hold)), (bone + 2 + i, k * (1.0 - hold)), (bone, hold), (CHEST, 0.0)]
         };
-        let (teal, edge, cobalt, slate) = (hex(0x3b837f), hex(0x78b8ae), hex(0x2947b4), hex(0x2f4c58));
+        let (teal, edge, cobalt, slate) = (hex(0x397885), hex(0x76b5ba), hex(0x2947b4), hex(0x2f4c58));
 
         // Flight feathers: f = 0 is the innermost secondary, 1 the outermost primary.
         const FLIGHT: usize = 16;
@@ -486,7 +486,7 @@ impl Mesh {
                     })
                     .collect();
                 let blue = smooth(0.45, 0.0, r) * smooth(0.45, 0.8, g);
-                let c = teal.mix(hex(0x44928c), r).mix(cobalt, blue) * (1.0 + 0.12 * rng.around());
+                let c = teal.mix(hex(0x428794), r).mix(cobalt, blue) * (1.0 + 0.12 * rng.around());
                 let hold = smooth(0.15, 0.9, r);
                 self.feather(
                     Strip { rows: &rows, cols: 3, curl: 0.2, len },
@@ -499,7 +499,7 @@ impl Mesh {
 
     fn tail(&mut self) {
         let n = v(0.0, 0.60, -0.80);
-        let (green, blue) = (hex(0x358a83), hex(0x2f628c));
+        let (green, blue) = (hex(0x327f8d), hex(0x2f628c));
         for i in 0..12 {
             // Outermost first, so the long central pair lies on top.
             let rank = 1.0 - (i / 2) as f32 / 5.0;
@@ -520,7 +520,7 @@ impl Mesh {
             let w = [(TAIL_FAN + k, 1.0 - (x - k as f32)), (TAIL_FAN + k + 1, x - k as f32), (TAIL, 0.0), (TAIL, 0.0)];
             self.feather(
                 Strip { rows: &rows, cols: 5, curl: 0.15, len },
-                |u, x| green.mix(blue, 0.5 * x).mix(hex(0x74c9ba), 0.35 * smooth(0.6, 1.0, u.abs())),
+                |u, x| green.mix(blue, 0.5 * x).mix(hex(0x71c6cc), 0.35 * smooth(0.6, 1.0, u.abs())),
                 |_| w,
             );
         }
