@@ -185,7 +185,7 @@ STEP = 240  # time units in a quarter note
 
 
 def pack_metal_track(index):
-    """Create an original synthesized metal riff in the compact library format."""
+    """Create an original multi-part synthesized metal arrangement."""
     style_index = index % 3
     styles = ("Heavy metal", "Death metal", "Japanese neoclassical metal")
     style = styles[style_index]
@@ -200,24 +200,74 @@ def pack_metal_track(index):
         (0, 2, 3, 5, 7, 8, 11, 12),
     )
     scale = scales[(index // 3) % len(scales)]
-    riff = (0, 0, 3, 5, 7, 5, 3, 10)
+    progression = (0, 5, 3, 6) if style_index != 2 else (0, 5, 6, 4)
+    lead_motifs = (
+        (0, 2, 4, 3, 2, 1, 4, 6),
+        (4, 3, 2, 0, 1, 2, 4, 7),
+        (0, 4, 3, 6, 4, 2, 1, 0),
+        (6, 4, 2, 3, 5, 4, 2, 1),
+    )
+    motif = lead_motifs[(index // 3) % len(lead_motifs)]
 
     notes = []
     for bar in range(bars):
+        chord = progression[(bar // 4) % len(progression)]
+        chord_root = tonic + scale[chord]
+        section = bar // 8
+        fill = bar % 8 == 7
+
+        # Palm-muted low-string chugs and power-chord hits form the rhythm-guitar part.
+        guitar_steps = (0, 0, 0, 3, 0, 0, 5, 3) if style_index != 1 else (0, 0, 3, 0, 0, 5, 3, 0)
         for eighth in range(8):
             q = bar * 4 + eighth * 0.5
-            step = riff[(eighth + bar + index) % len(riff)]
-            pitch = tonic + scale[step % len(scale)] + (12 if bar % 8 >= 6 else 0)
-            notes.append((q, 0.42 if style_index != 1 else 0.32, pitch, 92 + index % 24, 1))
+            step = guitar_steps[(eighth + section) % len(guitar_steps)]
+            root_note = chord_root + scale[step % len(scale)]
+            length = 0.28 if style_index == 1 else 0.38
+            velocity = 104 if eighth in (0, 4) else 88
+            notes.append((q, length, root_note, velocity, 7, 0))
+            if eighth in (0, 4) or (style_index == 2 and eighth == 6):
+                notes.append((q, length * 1.5, root_note + 7, velocity - 8, 7, 0))
 
-            if eighth % 4 == 0:
-                bass_q = bar * 4 + eighth * 0.5
-                bass_step = riff[(eighth // 2 + bar) % len(riff)] % 5
-                bass = tonic - 12 + scale[bass_step]
-                notes.append((bass_q, 1.25 if style_index != 1 else 0.78, bass, 76, 1))
+            # Bass follows the riff, with occasional octave pickups into the next bar.
+            bass_pitch = chord_root - 24 + scale[step % len(scale)]
+            if fill and eighth == 7:
+                bass_pitch += 12
+            notes.append((q, 0.36 if style_index == 1 else 0.46, bass_pitch, 94, 7, 1))
 
-            if bar % 4 == 3 and eighth == 6:
-                notes.append((q, 1.0, tonic + scale[7] + 12, 78, 2))
+        # A separate melodic lead answers the riff with a changing, singable phrase.
+        if bar % 2 == 0 or fill:
+            for beat in range(4):
+                motif_i = (beat + bar // 2 + section) % len(motif)
+                degree = motif[motif_i]
+                pitch = tonic + scale[degree] + 12
+                if style_index == 2:
+                    pitch += 12
+                if bar % 8 >= 4:
+                    pitch += 12
+                q = bar * 4 + beat + (0.5 if beat == 3 and fill else 0.0)
+                duration = (1.35 if beat in (0, 2) else 0.72) if style_index != 1 else 0.62
+                notes.append((q, duration, pitch, 82 + (beat % 2) * 8, 7, 2))
+                if style_index == 2 and beat in (1, 3):
+                    notes.append((q + 0.5, 0.35, pitch + 4, 72, 7, 2))
+
+        # Drum kit: kick, backbeat snare, hats and section accents.
+        for beat in range(4):
+            q = bar * 4 + beat
+            kick_beats = (0, 2) if style_index != 1 else (0, 1, 2, 3)
+            if beat in kick_beats:
+                notes.append((q, 0.12, 36, 110, 6, 9))
+            if style_index != 1 and beat in (1, 3):
+                notes.append((q, 0.13, 38, 104, 6, 9))
+            elif style_index == 1 and beat in (2,):
+                notes.append((q, 0.13, 38, 100, 6, 9))
+        hat_step = 0.5 if style_index != 1 else 0.25
+        hat_count = int(4 / hat_step)
+        for h in range(hat_count):
+            q = bar * 4 + h * hat_step
+            open_hat = h == hat_count - 1 and bar % 2 == 1
+            notes.append((q, 0.18 if open_hat else 0.06, 46 if open_hat else 42, 66 if h % 2 else 78, 6, 9))
+        if bar % 8 == 0:
+            notes.append((bar * 4, 0.55, 49, 92, 6, 9))
 
     notes.sort(key=lambda n: n[0])
     packed = bytearray()
@@ -226,11 +276,11 @@ def pack_metal_track(index):
     packed += varint(round(60_000_000 / bpm))
     packed += varint(len(notes))
     last = 0
-    for q, length, pitch, velocity, family in notes:
+    for q, length, pitch, velocity, family, channel in notes:
         start = round(q * STEP)
         packed += varint(start - last)
         packed += varint(max(1, round(length * STEP)))
-        packed += bytes([pitch, velocity, family << 4 | (index % 4)])
+        packed += bytes([pitch, velocity, family << 4 | channel])
         last = start
 
     secs = bars * 4 * 60.0 / bpm
@@ -253,7 +303,7 @@ def pack_metal_track(index):
         title=title,
         composer="Metronome Originals",
         opus=opus,
-        instruments="Electric guitar and bass",
+        instruments="Electric guitar, bass, melodic lead and drums",
         style=style,
         secs=round(secs),
         licence="CC0 1.0 Universal",

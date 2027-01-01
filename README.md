@@ -8,9 +8,10 @@ rigged 3D Pacific parrotlet that dances to whatever rhythm you set and likes its
 - **Metronome:** any meter from 1/2 to 16/16, four accent levels per beat, and eleven note values (halves,
   quarters, eighths, triplets, a polyrhythm and more) that can each be heard, seen, or both. Swing, tap tempo,
   count-in, speed trainer, silent bars, practice timer, seven sounds, saved setups.
-- **Study:** 200 baroque and classical pieces plus 100 original synthesized metal tracks, covering heavy,
-  death, and Japanese neoclassical styles. Played by a built-in synthesiser, with an optional 16 Hz pulse.
-  Pick one yourself, shuffle, or let **Random piece** choose from what the list shows.
+- **Study:** 200 baroque and classical pieces plus 100 original synthesized metal arrangements, covering heavy,
+  death, and Japanese neoclassical styles. Separate guitar, bass, melodic lead and drum parts play through the
+  built-in synthesiser, with an optional 16 Hz pulse. Pick one yourself, shuffle, or let **Random piece** choose
+  from what the list shows.
 - **Tuner and tone generator:** chromatic, adjustable A4. The microphone is analysed on your device only.
 - **The bird:** dances, looks at your pointer, and responds to touch.
 - **Themes:** Forest (the default), two more dark, three light, automatic, or your own colours.
