@@ -3,6 +3,7 @@
 pub mod bird;
 pub mod dance;
 pub mod engine;
+pub mod fretboard;
 pub mod math;
 pub mod music;
 pub mod rig;

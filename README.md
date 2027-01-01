@@ -12,6 +12,9 @@ rigged 3D Pacific parrotlet that dances to whatever rhythm you set and likes its
   ballads, shred instrumentals and death metal. Twin guitars, bass, drums, piano
   and strings play through the built-in synthesiser, with an optional 16 Hz pulse. Pick one yourself, shuffle, or let **Random piece** choose
   from what the list shows.
+- **Scales:** type or pick a chord sequence and get the guitar scale shapes for soloing over it at speed: three
+  notes on every string, the fewest notes and the least hand movement between chords, and the notes to land on.
+  Any chord can be asked to sound higher or lower than the one before.
 - **Tuner and tone generator:** chromatic, adjustable A4. The microphone is analysed on your device only.
 - **The bird:** dances, looks at your pointer, and responds to touch.
 - **Themes:** Forest (the default), two more dark, three light, automatic, or your own colours.
@@ -41,6 +44,7 @@ under **Settings > Pages > Source: GitHub Actions**.
 | `src/dance.rs` | Moves as functions of musical time, plus breathing, blinking and glancing. |
 | `src/touch.rs` | Hit testing and responses to touch. |
 | `src/music.rs` | Study-mode synthesiser and the 16 Hz modulation. |
+| `src/fretboard.rs` | Chord names, the scale for each chord, and the search for the easiest shapes. |
 | `src/tuner.rs` | Pitch detection. |
 | `src/render.rs` | WebGL2 renderer with shadows and feather shading. |
 | `src/app.rs` | Page glue, themes, saved setups. |

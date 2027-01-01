@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Parrotlet metronome</title>
-<meta name="claude:search" content="A full-featured metronome with a realistic 3D blue-green Pacific parrotlet that dances in time. Set tempo, meter, accents and which note values (halves, quarters, eighths, triplets and more) are heard and seen; practise with a speed trainer and silent bars, tune up, or study to baroque, classical and original metal pieces. Comes with soft light and dark themes, or your own colours.">
+<meta name="claude:search" content="A full-featured metronome with a realistic 3D blue-green Pacific parrotlet that dances in time. Set tempo, meter, accents and which note values (halves, quarters, eighths, triplets and more) are heard and seen; practise with a speed trainer and silent bars, find fast guitar scale shapes for any chord sequence, tune up, or study to baroque, classical and original metal pieces. Comes with soft light and dark themes, or your own colours.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="style.css?v=dev">
 </head>
@@ -40,6 +40,7 @@
   <nav role="tablist">
     <button id="to-metronome" role="tab" data-a="tab" data-v="metronome" aria-controls="tab-metronome" aria-selected="true">Metronome</button>
     <button id="to-study" role="tab" data-a="tab" data-v="study" aria-controls="tab-study" aria-selected="false">Study</button>
+    <button id="to-scales" role="tab" data-a="tab" data-v="scales" aria-controls="tab-scales" aria-selected="false">Scales</button>
     <button id="to-tuner" role="tab" data-a="tab" data-v="tuner" aria-controls="tab-tuner" aria-selected="false">Tuner</button>
     <button id="to-look" role="tab" data-a="tab" data-v="look" aria-controls="tab-look" aria-selected="false">Bird and theme</button>
   </nav>
@@ -123,6 +124,41 @@
     </div>
     <p id="library_note" class="hint" role="status"></p>
     <ol id="library"></ol>
+  </div>
+  </div>
+  <div id="tab-scales" role="tabpanel" hidden>
+  <div class="group">
+    <h2>Chords to solo over</h2>
+    <label class="stack">Type them in order, with spaces between<input id="chords" type="text" maxlength="400" placeholder="Am F C G" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="chords_note"></label>
+    <div class="fields">
+      <label>Or pick a root<select id="chord_root"></select></label>
+      <label>Kind<select id="chord_kind"></select></label>
+      <button data-a="chord_add">Add chord</button>
+    </div>
+    <div class="sentence"><button data-a="chord_undo">Remove last</button><button data-a="chord_clear">Clear</button></div>
+    <div class="fields wide">
+      <label>Ready-made<select id="progression"></select></label>
+      <label>Place on the neck<select id="neck"></select></label>
+      <label>Dots show<select id="dots"><option value="notes">Note names</option><option value="fingers">Fingers</option><option value="degrees">Scale degrees</option></select></label>
+      <label class="check"><input id="chords_repeat" type="checkbox">Sequence repeats</label>
+    </div>
+    <p id="chords_note" class="hint" role="status"></p>
+    <div id="turns_box" class="stack" hidden>
+      <p>Play each chord higher or lower than the one before</p>
+      <div id="turns"></div>
+      <p class="hint">Nearest moves the hand least. You can also type ^ for higher or v for lower in front of a chord, as in Am ^F vC.</p>
+    </div>
+  </div>
+  <div class="group">
+    <h2>Shapes to play</h2>
+    <p id="shapes_note"></p>
+    <p class="legend hint"><span><i class="root"></i>Root</span><span><i class="tone"></i>Chord note, land here</span><span><i></i>Passing note</span><span><i class="new"></i>New since the chord before</span></p>
+    <ol id="shapes"></ol>
+  </div>
+  <div class="group">
+    <h2>Playing them fast</h2>
+    <p class="hint">Every string has three notes, so the picking never changes: down, up, down on each string going up, letting the last downstroke fall through to the next string. Going back down, pick up, down, up. In sixteenth triplets each string lasts half a beat, and the whole shape takes three beats.</p>
+    <p class="hint">Learn one shape on its own first, then change chords without stopping the run: keep going from the nearest dot and aim for a chord note on the first beat. The metronome keeps playing on this tab, and its speed trainer can raise the tempo for you. Diagrams are for standard tuning, with the thinnest string on top.</p>
   </div>
   </div>
   <div id="tab-tuner" role="tabpanel" hidden>
