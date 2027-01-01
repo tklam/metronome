@@ -52,6 +52,12 @@ under **Settings > Pages > Source: GitHub Actions**.
 
     python3 tools/metal.py OUT_DIR           # all 100
     python3 tools/metal.py OUT_DIR 5 15 20   # only these tracks
+    python3 tools/metal.py OUT_DIR --seed 1234                             # 100 other songs
+    python3 tools/metal.py OUT_DIR 1 --seed 1234 --style ballad --key F#   # one song to order
+
+`--seed` takes any whole number, and the same number always gives the same songs. `--style` is one of `epic`,
+`thrash`, `ballad`, `symphonic`, `anthem`, `shred`, `death`, `speed`, `shuffle` or `groove`; `--key` is the minor key
+the song starts in. What you chose goes in the file name, so that a song can be made again.
 
 This needs only Python 3.8 or later. Each instrument has its own track, with General MIDI sounds. The web app
 does not use these files.

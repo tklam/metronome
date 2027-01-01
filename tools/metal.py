@@ -12,6 +12,9 @@ writes them as standard MIDI files instead, which the app does not use:
 
     python3 tools/metal.py OUT_DIR           # all 100
     python3 tools/metal.py OUT_DIR 5 15 20   # only tracks 005, 015 and 020
+    python3 tools/metal.py OUT_DIR 1 --seed 1234 --style ballad --key F#   # a new song
+
+Without --seed, --style or --key the songs are the ones in the web app.
 """
 import argparse, pathlib, random
 
@@ -876,14 +879,28 @@ R = [(r_shred, "Instrumental shred"), (r_death, "Technical death metal"), (r_spe
 KEYS_X, KEYS_R = (40, 38, 42, 45, 41, 37, 43, 39, 44, 40), (40, 45, 42, 38, 44, 41, 40, 43, 39, 42)
 
 
-def compose(i):
-    """Even indices are melodic speed metal, odd ones shred; v tells apart the ten songs that share a form."""
-    japan, n = i % 2 == 0, i // 2
-    form, label = (X if japan else R)[n % 5]
+STYLES = {"epic": x_epic, "thrash": x_violence, "ballad": x_ballad, "symphonic": x_symphony, "anthem": x_gallop,
+          "shred": r_shred, "death": r_death, "speed": r_speed, "shuffle": r_shuffle, "groove": r_groove}
+NOTES = {"C": 36, "C#": 37, "Db": 37, "D": 38, "D#": 39, "Eb": 39, "E": 40, "F": 41, "F#": 42, "Gb": 42,
+         "G": 43, "G#": 44, "Ab": 44, "A": 45, "A#": 46, "Bb": 46, "B": 47}
+
+
+def compose(i, seed=None, style=None, key=None):
+    """Even indices are melodic speed metal, odd ones shred; v tells apart the ten songs that share a form.
+
+    `seed` gives other songs of the same plan, `style` (from STYLES) another form, `key` (from NOTES) another
+    minor key to start in. Left out, they give the song in the web app."""
+    n = i // 2
+    form, label = (R if i % 2 else X)[n % 5]
     v = n // 5
-    tonic = (KEYS_X if japan else KEYS_R)[(v + 3 * (n % 5)) % 10]
+    tonic = (KEYS_R if i % 2 else KEYS_X)[(v + 3 * (n % 5)) % 10]
+    if style:
+        form, label = next(x for x in X + R if x[0] is STYLES[style])
+    japan = form in [x[0] for x in X]
+    if key:
+        tonic = NOTES[key]
     dark = form in (x_violence, r_death)
-    s = Song(7001 + i, tonic, 37 if dark or tonic < 40 else 40, MINOR)
+    s = Song(7001 + i if seed is None else f"{seed}/{i}", tonic, min(tonic, 37 if dark or tonic < 40 else 40), MINOR)
     form(s, v)
     notes = sorted(s.notes, key=lambda x: (x[0], x[5], x[2]))
     kinds = {x[4] for x in notes}
@@ -909,8 +926,15 @@ PARTS = {RHYTHM: ("Rhythm guitar", 0, 30), LOW: ("Bass", 1, 34), LEAD: ("Lead gu
 PALM = ("Rhythm guitar, palm-muted", 6, 28)
 
 
-def midi(i):
-    """Song i as the bytes of a format 1 MIDI file: a tempo track, then one track for each part."""
+def variant(seed=None, style=None, key=None):
+    """What sets a song apart from the one in the web app, for its title; empty if nothing does."""
+    parts = [f"seed {seed}"] * (seed is not None) + [style] * bool(style) + [f"{key} minor"] * bool(key)
+    return f" ({', '.join(parts)})" if parts else ""
+
+
+def midi(i, **options):
+    """Song i as the bytes of a format 1 MIDI file: a tempo track, then one track for each part.
+    `options` are those of compose()."""
     def size(n):
         out = [n & 127]
         while n := n >> 7:
@@ -928,7 +952,7 @@ def midi(i):
         out += size(0) + meta(0x2F, b"")
         return b"MTrk" + len(out).to_bytes(4, "big") + out
 
-    song = compose(i)
+    song = compose(i, **options)
     parts = {}
     for q, length, pitch, vel, family, ch in song["notes"]:
         start = round(q * TICKS)
@@ -937,7 +961,7 @@ def midi(i):
         if start in held:  # two parts of the texture meet on one note
             end, loud = max(end, held[start][0]), max(vel, held[start][1])
         held[start] = end, loud
-    tracks = [track([(0, 0, meta(3, title(i).encode())), (0, 1, meta(2, b"CC0 1.0 Universal, Metronome project")),
+    tracks = [track([(0, 0, meta(3, (title(i) + variant(**options)).encode())), (0, 1, meta(2, b"CC0 1.0 Universal, Metronome project")),
                      (0, 2, meta(1, song["opus"].encode())), (0, 3, meta(0x58, bytes([4, 2, 24, 8])))]
                     + [(round(q * TICKS), 4, meta(0x51, us.to_bytes(3, "big"))) for q, us in song["tempos"]])]
     for (name, ch, program), pitches in sorted(parts.items(), key=lambda x: x[0][1]):
@@ -958,13 +982,17 @@ def main():
     ap = argparse.ArgumentParser(description="Write the original metal songs as MIDI files.")
     ap.add_argument("out", type=pathlib.Path, help="folder for the .mid files; made if missing")
     ap.add_argument("track", type=int, nargs="*", help="track numbers, 1 to 100 (default: all)")
+    ap.add_argument("--seed", type=int, help="any whole number: other songs, the same each time for the same number")
+    ap.add_argument("--style", choices=STYLES, help="make every track this kind of song")
+    ap.add_argument("--key", choices=NOTES, metavar="NOTE", help="start every track in this minor key: C, C#, Db ... B")
     args = ap.parse_args()
+    options = dict(seed=args.seed, style=args.style, key=args.key)
     if bad := [n for n in args.track if not 1 <= n <= 100]:
         ap.error(f"no such track: {bad[0]}")
     args.out.mkdir(parents=True, exist_ok=True)
     numbers = args.track or range(1, 101)
     for n in numbers:
-        (args.out / f"{n:03d} {title(n - 1)[:-4]}.mid").write_bytes(midi(n - 1))
+        (args.out / f"{n:03d} {title(n - 1)[:-4]}{variant(**options)}.mid").write_bytes(midi(n - 1, **options))
     print(len(numbers), "MIDI files written to", args.out)
 
 
