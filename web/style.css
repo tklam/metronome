@@ -114,9 +114,25 @@ input[type=color]{width:100%;height:44px;padding:4px;border:1px solid var(--line
 #presets li button:first-child{flex:1;text-align:start;overflow:hidden;text-overflow:ellipsis;padding-block:8px}
 #presets span{color:var(--soft)}
 @media(max-width:1100px){.row{grid-template-columns:minmax(0,1fr) 58px 52px 84px}.row .track{grid-column:1/-1;grid-row:2;height:24px}}
-@media(max-width:680px){nav button{font-size:14px}
-  html,body{height:auto}main{display:block;height:auto}#panel{height:auto;overflow:visible}
-  #stage{height:100vh;height:100svh;min-height:560px}#deck{padding:12px 16px 16px;gap:8px}#stage header{inset:14px 16px auto}
+@media(max-width:680px){
+  html,body{height:auto}main{display:block;height:auto}#panel{height:auto;overflow:visible;padding-bottom:var(--bar)}
+  :root{--bar:calc(57px + env(safe-area-inset-bottom,0px))}
+  /* The tabs stay within thumb's reach at the bottom of the screen. */
+  nav{position:fixed;inset:auto 0 0;padding:0 4px env(safe-area-inset-bottom,0px);grid-template-columns:repeat(4,auto);justify-content:stretch;border:0;border-top:1px solid var(--line)}
+  nav button{font-size:clamp(12px,3.6vw,14px);min-height:56px;padding:0 4px;border-bottom:0;border-top:3px solid transparent}
+  #stage{height:calc(100vh - var(--bar));height:calc(100svh - var(--bar));min-height:440px}#deck{padding:12px 16px 16px;gap:8px}#stage header{inset:10px 16px auto;display:flex;justify-content:space-between;gap:12px;align-items:baseline}h1{font-size:14px}#status{font-size:13px}
   #deck .pad{height:46px}#bpm{font-size:48px}
+  /* Away from the metronome the player shrinks to the bird and the volume, so the tab's own controls show. */
+  :root[data-tab]:not([data-tab=metronome]){
+    #stage{height:44vh;height:44svh;min-height:250px}
+    #deck{display:flex;align-items:center;gap:12px;padding-block:6px}.keys{display:contents}
+    #pads,.tempo,#bpm_slider,[data-a=tap],#stage header{display:none}
+    .loud{flex:1;grid-template-columns:1fr 3em}.loud span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+    #mute{order:1}#deck #play{min-height:44px;font-size:16px}
+  }
+  :root:is([data-tab=study],[data-tab=tuner]) #play{display:none}
 }
 @media(max-height:700px) and (min-width:681px){#stage header{position:static;padding:12px 24px 0}#deck{gap:6px;padding-block:10px}#bpm{font-size:44px}#deck .pad{height:44px}}
+@media(max-width:360px){#stage h1{display:none}}
+/* A phone on its side: keep room for the bird. */
+@media(max-height:480px) and (min-width:681px){#stage header,#bpm_slider,#deck .loud{display:none}#deck{padding:8px 16px}#deck .pad{height:30px}#bpm{font-size:32px}.tempo button{width:44px;height:44px}#deck #play{min-height:44px}.keys button{padding:0 6px}}

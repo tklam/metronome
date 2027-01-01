@@ -66,10 +66,12 @@ struct Prefs {
     tone_wave: String,
     tone_volume: f64,
     a4: f64,
+    /// "auto", "fine" or "light".
+    detail: String,
 }
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { master: 0.9, music: 0.7, pulse: true, depth: 0.5, instrument: -1, shuffle: false, session: 0.0, piece: 0, tone_hz: 440.0, tone_wave: "sine".into(), tone_volume: 0.5, a4: 440.0 }
+        Prefs { master: 0.9, music: 0.7, pulse: true, depth: 0.5, instrument: -1, shuffle: false, session: 0.0, piece: 0, tone_hz: 440.0, tone_wave: "sine".into(), tone_volume: 0.5, a4: 440.0, detail: "auto".into() }
     }
 }
 impl Prefs {
@@ -101,6 +103,53 @@ struct Track {
     by: String,
     url: String,
     notes: String,
+}
+
+/// Trades sharpness for smoothness when the device cannot keep up.
+struct Pace {
+    /// Frames still to ignore: the first ones are slow while shaders and buffers settle in.
+    warm_up: u32,
+    sharp: f64,
+    time: f32,
+    frames: u32,
+    /// Sharpness and frame time before the last cut, while finding out whether it helped.
+    before: Option<(f64, f32)>,
+    settled: bool,
+}
+impl Default for Pace {
+    fn default() -> Self {
+        Pace { warm_up: 30, sharp: 1.0, time: 0.0, frames: 0, before: None, settled: false }
+    }
+}
+impl Pace {
+    fn step(&mut self, dt: f32) {
+        if self.settled || dt <= 0.0 || dt > 1.0 {
+            return;
+        }
+        if self.warm_up > 0 {
+            self.warm_up -= 1;
+            return;
+        }
+        self.time += dt;
+        self.frames += 1;
+        if self.frames < 45 && (self.frames < 8 || self.time < 2.0) {
+            return;
+        }
+        let mean = self.time / self.frames as f32;
+        (self.time, self.frames) = (0.0, 0);
+        if let Some((sharp, was)) = self.before.take() {
+            if mean > was * 0.93 {
+                // No faster, so pixels are not the limit (a battery saver holding 30 fps, say).
+                self.sharp = sharp;
+                self.settled = true;
+                return;
+            }
+        }
+        if mean > 1.0 / 48.0 && self.sharp > 0.55 {
+            self.before = Some((self.sharp, mean));
+            self.sharp *= 0.82;
+        }
+    }
 }
 
 /// A piece being played. Sound is rendered in short chunks a little ahead of time.
@@ -157,6 +206,7 @@ struct App {
     tap: Tap,
     muted: bool,
     renderer: Option<Renderer>,
+    pace: Pace,
     canvas: HtmlCanvasElement,
     cam: Camera,
     drag: Option<(f32, f32)>,
@@ -310,6 +360,7 @@ impl App {
         self.text("swing_out", &if c.unit > 4 { "off in this meter".into() } else if c.swing <= 50.0 { "straight".into() } else { format!("{:.0}%", c.swing) });
         self.text("offset_out", &format!("{:+.0} ms", c.offset_ms));
         self.set_value("tone_wave", &self.prefs.tone_wave);
+        self.set_value("detail", &self.prefs.detail);
         self.set_checked("pulse", self.prefs.pulse);
         self.set_checked("shuffle", self.prefs.shuffle);
         for (id, x) in [("volume_out", c.volume), ("music_out", self.prefs.music), ("tone_out", self.prefs.tone_volume)] {
@@ -634,6 +685,12 @@ impl App {
             "pulse" => self.prefs.pulse = checked,
             "shuffle" => self.prefs.shuffle = checked,
             "tone_wave" => self.prefs.tone_wave = value.into(),
+            "detail" => {
+                if self.prefs.detail != value {
+                    self.prefs.detail = value.into();
+                    let _ = grow();
+                }
+            }
             "search" => {
                 self.search = value.to_lowercase();
                 return self.draw_library();
@@ -724,6 +781,11 @@ impl App {
         if let Some(p) = self.el("panel") {
             p.set_scroll_top(0);
         }
+        // Phones show a smaller player on the other tabs: see the end of style.css.
+        if let Some(root) = self.doc.document_element() {
+            let _ = root.set_attribute("data-tab", name);
+        }
+        window().scroll_to_with_x_and_y(0.0, 0.0);
         if name == "study" {
             self.ask_library();
         }
@@ -1097,7 +1159,8 @@ impl App {
 
     fn frame(&mut self, ms: f64) {
         let t = ms / 1000.0;
-        let dt = (t - self.last_frame).clamp(0.0, 0.1) as f32;
+        let gap = (t - self.last_frame) as f32;
+        let dt = gap.clamp(0.0, 0.1);
         self.last_frame = t;
 
         // What is being heard right now, not what was last scheduled.
@@ -1183,8 +1246,12 @@ impl App {
         let goal = if active { 1.0 } else { 0.0 };
         self.dancing += (goal - self.dancing) * (1.0 - (-dt * 9.0).exp());
         let Some(r) = &self.renderer else { return };
+        if self.canvas.get_bounding_client_rect().bottom() <= 0.0 {
+            return; // scrolled out of sight
+        }
+        self.pace.step(gap);
         let (w, h) = (self.canvas.client_width() as f64, self.canvas.client_height() as f64);
-        let dpr = window().device_pixel_ratio().clamp(1.0, 2.0);
+        let dpr = window().device_pixel_ratio().clamp(1.0, if r.fine { 2.0 } else { 1.5 }) * self.pace.sharp;
         let size = ((w * dpr) as u32, (h * dpr) as u32);
         if size.0 == 0 || size.1 == 0 {
             return;
@@ -1350,6 +1417,7 @@ pub fn start() -> Result<(), JsValue> {
         tap: Tap::default(),
         muted: false,
         renderer: None,
+        pace: Pace::default(),
         cam: Camera { yaw: 0.6, pitch: 0.07, zoom: 1.0 },
         drag: None,
         touch: Touch::default(),
@@ -1441,16 +1509,28 @@ pub fn start() -> Result<(), JsValue> {
     window().set_interval_with_callback_and_timeout_and_arguments_0(tick.as_ref().unchecked_ref(), 25)?;
     tick.forget();
     animate();
-    // Growing the bird's feathers takes a moment; let the controls appear first.
-    let grow = Closure::once_into_js(move || match Renderer::new(&canvas) {
-        Ok(r) => {
-            with(|a| a.renderer = Some(r));
-        }
-        Err(e) => {
-            web_sys::console::error_1(&e);
-            with(|a| a.text("no_bird", "The 3D bird needs WebGL 2, which this browser has turned off. The metronome itself still works."));
-        }
+    grow()?;
+    Ok(())
+}
+
+/// Build the bird at the chosen level of detail. It takes a moment, so let the page appear first.
+fn grow() -> Result<(), JsValue> {
+    let build = Closure::once_into_js(|| {
+        let Some((canvas, detail)) = with(|a| (a.canvas.clone(), a.prefs.detail.clone())) else { return };
+        let touch = window().match_media("(pointer: coarse)").ok().flatten().is_some_and(|m| m.matches());
+        let fine = detail == "fine" || (detail != "light" && !touch);
+        let made = Renderer::new(&canvas, fine);
+        with(|a| match made {
+            Ok(r) => {
+                a.pace = Pace::default();
+                a.renderer = Some(r);
+            }
+            Err(e) => {
+                web_sys::console::error_1(&e);
+                a.text("no_bird", "The 3D bird needs WebGL 2, which this browser has turned off. The metronome itself still works.");
+            }
+        });
     });
-    window().set_timeout_with_callback_and_timeout_and_arguments_0(grow.unchecked_ref(), 30)?;
+    window().set_timeout_with_callback_and_timeout_and_arguments_0(build.unchecked_ref(), 30)?;
     Ok(())
 }

@@ -21,6 +21,10 @@ type Weights = [(usize, f32); 4];
 pub struct Mesh {
     pub verts: Vec<f32>,
     pub index: Vec<u32>,
+    /// How many indices come before the contour feathers: enough to cast a shadow.
+    pub solid: usize,
+    /// Full detail, or a lighter build of the same bird for phones.
+    fine: bool,
 }
 
 struct Rng(u32);
@@ -251,7 +255,7 @@ impl Mesh {
 
     fn ball(&mut self, c: V3, r: V3, mat: f32, colour: impl Fn(V3) -> V3, w: Weights) {
         let base = self.count();
-        let (rows, cols) = (36u32, 52u32);
+        let (rows, cols) = if self.fine { (36u32, 52u32) } else { (16, 24) };
         for i in 0..rows {
             let a = i as f32 / (rows - 1) as f32 * std::f32::consts::PI;
             for j in 0..cols {
@@ -266,10 +270,11 @@ impl Mesh {
 
     /// Surface nets over the distance field: one smooth, evenly spaced skin.
     fn skin(&mut self) -> Vec<[V3; 3]> {
-        const H: f32 = 0.013;
+        let h = if self.fine { 0.013 } else { 0.022 };
         let lo = v(-0.50, -0.42, -0.90);
-        let (nx, ny, nz) = (78usize, 139, 113);
-        let at = |i: usize, j: usize, k: usize| lo + v(i as f32, j as f32, k as f32) * H;
+        let cells = |size: f32| (size / h).ceil() as usize;
+        let (nx, ny, nz) = (cells(1.014), cells(1.807), cells(1.469));
+        let at = |i: usize, j: usize, k: usize| lo + v(i as f32, j as f32, k as f32) * h;
         let id = |i: usize, j: usize, k: usize| (k * ny + j) * nx + i;
         let mut field = vec![0.0; nx * ny * nz];
         for k in 0..nz {
@@ -363,7 +368,7 @@ impl Mesh {
             }
             let p = t[0] + (t[1] - t[0]) * a + (t[2] - t[0]) * b;
             let len = length(p);
-            let gap = len * 0.225;
+            let gap = len * if self.fine { 0.225 } else { 0.245 };
             if eyes.iter().any(|e| (p - *e).len() < 0.047) || (p.2 > 0.33 && (p.0 / 0.064).hypot((p.1 - 1.065) / 0.098) < 1.0) {
                 continue;
             }
@@ -383,13 +388,15 @@ impl Mesh {
             let n = grad(p);
             let dir = lie(p, n);
             let dir = (dir + n.cross(dir) * skew).norm();
+            let count = if self.fine { 5 } else { 3 };
             let mut rows = [(p, n, 0.0); 5];
+            let rows = &mut rows[..count];
             let mut q = p;
             let mut step = dir;
             for (i, row) in rows.iter_mut().enumerate() {
-                let s = i as f32 / 4.0;
+                let s = i as f32 / (count - 1) as f32;
                 if i > 0 {
-                    q = q + step * (len / 4.0);
+                    q = q + step * (len / (count - 1) as f32);
                 }
                 let m = grad(q);
                 q = q - m * (body(q) - (0.001 + len * 0.06 * s * lift));
@@ -399,7 +406,7 @@ impl Mesh {
             }
             let c = plumage(p) * shade;
             self.feather(
-                Strip { rows: &rows, cols: 5, curl: 0.22, len },
+                Strip { rows, cols: count, curl: 0.22, len },
                 |_, t| c * (0.86 + 0.15 * t),
                 body_weights,
             );
@@ -698,17 +705,22 @@ impl Mesh {
 
 pub const PERCH_R: f32 = 0.088;
 
-pub fn build(rig: &Rig) -> Mesh {
-    let mut m = Mesh::default();
+pub fn build(rig: &Rig, fine: bool) -> Mesh {
+    let mut m = Mesh { fine, ..Mesh::default() };
     let mut rng = Rng(0x9e3779b9);
     let tris = m.skin();
-    m.contour_feathers(&tris, &mut rng);
+    let mut plumes = Mesh { fine, ..Mesh::default() };
+    plumes.contour_feathers(&tris, &mut rng);
     m.wing(1.0, WING_L, &mut rng);
     m.wing(-1.0, WING_R, &mut rng);
     m.tail();
     m.face();
     m.legs(rig);
     m.branch();
+    m.solid = m.index.len();
+    let base = m.count();
+    m.verts.append(&mut plumes.verts);
+    m.index.extend(plumes.index.iter().map(|i| i + base));
     m
 }
 
@@ -718,15 +730,18 @@ mod tests {
 
     #[test]
     fn mesh_is_well_formed() {
-        let m = build(&Rig::new());
-        let n = m.verts.len() / STRIDE;
-        println!("{n} vertices, {} triangles", m.index.len() / 3);
-        assert!(m.index.iter().all(|&i| (i as usize) < n));
-        assert!(m.verts.iter().all(|x| x.is_finite()));
-        for vert in m.verts.chunks(STRIDE) {
-            assert!((vert[17..21].iter().sum::<f32>() - 1.0).abs() < 1e-3);
-            assert!(vert[17..21].iter().all(|w| *w >= -1e-4));
-            assert!(vert[13..17].iter().all(|b| (*b as usize) < BONES));
+        for fine in [true, false] {
+            let m = build(&Rig::new(), fine);
+            let n = m.verts.len() / STRIDE;
+            println!("{n} vertices, {} triangles", m.index.len() / 3);
+            assert!(m.index.iter().all(|&i| (i as usize) < n));
+            assert!(m.verts.iter().all(|x| x.is_finite()));
+            for vert in m.verts.chunks(STRIDE) {
+                assert!((vert[17..21].iter().sum::<f32>() - 1.0).abs() < 1e-3);
+                assert!(vert[17..21].iter().all(|w| *w >= -1e-4));
+                assert!(vert[13..17].iter().all(|b| (*b as usize) < BONES));
+            }
+            assert!(fine || m.index.len() / 3 < 130_000, "light enough for a phone");
         }
     }
 }

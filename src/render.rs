@@ -4,7 +4,7 @@ use crate::bird::{self, STRIDE};
 use crate::math::*;
 use crate::rig::*;
 use wasm_bindgen::{JsCast, JsValue};
-use web_sys::{HtmlCanvasElement, WebGl2RenderingContext as Gl, WebGlFramebuffer, WebGlProgram, WebGlTexture, WebGlVertexArrayObject};
+use web_sys::{HtmlCanvasElement, WebGl2RenderingContext as Gl, WebGlBuffer, WebGlFramebuffer, WebGlProgram, WebGlTexture, WebGlUniformLocation, WebGlVertexArrayObject};
 
 const SKINNING: &str = r#"#version 300 es
 precision highp float;
@@ -77,9 +77,9 @@ float shadow() {
   vec3 s = v_shadow.xyz / v_shadow.w * .5 + .5;
   if (any(lessThan(s, vec3(0.))) || any(greaterThan(s, vec3(1.)))) return 1.;
   float sum = 0.;
-  for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++)
-    sum += texture(u_shadow, vec3(s.xy + vec2(x, y) * 1.3 / 2048., s.z - .0012));
-  return sum / 25.;
+  for (int y = -TAPS; y <= TAPS; y++) for (int x = -TAPS; x <= TAPS; x++)
+    sum += texture(u_shadow, vec3(s.xy + vec2(x, y) * 1.3 / SHADOW_SIZE, s.z - .0012));
+  return sum / float((2 * TAPS + 1) * (2 * TAPS + 1));
 }
 float ggx(float nh, float r) { float a = r * r, d = nh * nh * (a * a - 1.) + 1.; return a * a / (3.1416 * d * d); }
 vec3 sky(vec3 d, float blur) {
@@ -172,7 +172,7 @@ void main() {
   }
 }"#;
 
-const SHADOW_SIZE: i32 = 2048;
+const UNIFORMS: [&str; 8] = ["u_bones", "u_light_proj", "u_view_proj", "u_fluff", "u_eye", "u_key", "u_ground", "u_shadow"];
 
 pub struct Camera {
     pub yaw: f32,
@@ -202,18 +202,25 @@ impl Camera {
     }
 }
 
+/// A program with its uniforms looked up once, in the order of `UNIFORMS`.
+struct Program(WebGlProgram, [Option<WebGlUniformLocation>; 8]);
+
 pub struct Renderer {
     gl: Gl,
-    main: WebGlProgram,
-    depth: WebGlProgram,
+    main: Program,
+    depth: Program,
     vao: WebGlVertexArrayObject,
+    buffers: [Option<WebGlBuffer>; 2],
     count: i32,
+    casting: i32,
     shadow: WebGlTexture,
+    shadow_size: i32,
     frame: WebGlFramebuffer,
+    pub fine: bool,
     pub rig: Rig,
 }
 
-fn compile(gl: &Gl, vs: &str, fs: &str) -> Result<WebGlProgram, JsValue> {
+fn compile(gl: &Gl, vs: &str, fs: &str) -> Result<Program, JsValue> {
     let program = gl.create_program().ok_or("no program")?;
     for (kind, src) in [(Gl::VERTEX_SHADER, format!("{SKINNING}{vs}")), (Gl::FRAGMENT_SHADER, fs.to_string())] {
         let s = gl.create_shader(kind).ok_or("no shader")?;
@@ -228,24 +235,29 @@ fn compile(gl: &Gl, vs: &str, fs: &str) -> Result<WebGlProgram, JsValue> {
     if !gl.get_program_parameter(&program, Gl::LINK_STATUS).is_truthy() {
         return Err(gl.get_program_info_log(&program).unwrap_or_default().into());
     }
-    Ok(program)
+    let at = UNIFORMS.map(|n| gl.get_uniform_location(&program, n));
+    Ok(Program(program, at))
 }
 
 impl Renderer {
-    pub fn new(canvas: &HtmlCanvasElement) -> Result<Renderer, JsValue> {
+    /// `fine` is the full bird; otherwise fewer triangles and cheaper shadows, for phones.
+    pub fn new(canvas: &HtmlCanvasElement, fine: bool) -> Result<Renderer, JsValue> {
         let options = js_sys::Object::new();
         js_sys::Reflect::set(&options, &"antialias".into(), &true.into())?;
         let gl: Gl = canvas.get_context_with_context_options("webgl2", &options)?.ok_or("WebGL2 is not available")?.dyn_into()?;
-        let (main, depth) = (compile(&gl, MAIN_VS, MAIN_FS)?, compile(&gl, DEPTH_VS, DEPTH_FS)?);
+        let (shadow_size, taps) = if fine { (2048, 2) } else { (1024, 1) };
+        let main_fs = MAIN_FS.replace("SHADOW_SIZE", &format!("{shadow_size}.")).replace("TAPS", &taps.to_string());
+        let (main, depth) = (compile(&gl, MAIN_VS, &main_fs)?, compile(&gl, DEPTH_VS, DEPTH_FS)?);
         let rig = Rig::new();
-        let mesh = bird::build(&rig);
+        let mesh = bird::build(&rig, fine);
 
         let vao = gl.create_vertex_array().ok_or("no vertex array")?;
         gl.bind_vertex_array(Some(&vao));
-        gl.bind_buffer(Gl::ARRAY_BUFFER, gl.create_buffer().as_ref());
+        let buffers = [gl.create_buffer(), gl.create_buffer()];
+        gl.bind_buffer(Gl::ARRAY_BUFFER, buffers[0].as_ref());
         let verts = js_sys::Float32Array::from(mesh.verts.as_slice());
         gl.buffer_data_with_array_buffer_view(Gl::ARRAY_BUFFER, &verts, Gl::STATIC_DRAW);
-        gl.bind_buffer(Gl::ELEMENT_ARRAY_BUFFER, gl.create_buffer().as_ref());
+        gl.bind_buffer(Gl::ELEMENT_ARRAY_BUFFER, buffers[1].as_ref());
         let index = js_sys::Uint32Array::from(mesh.index.as_slice());
         gl.buffer_data_with_array_buffer_view(Gl::ELEMENT_ARRAY_BUFFER, &index, Gl::STATIC_DRAW);
         let mut at = 0;
@@ -257,7 +269,7 @@ impl Renderer {
 
         let shadow = gl.create_texture().ok_or("no texture")?;
         gl.bind_texture(Gl::TEXTURE_2D, Some(&shadow));
-        gl.tex_storage_2d(Gl::TEXTURE_2D, 1, Gl::DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE);
+        gl.tex_storage_2d(Gl::TEXTURE_2D, 1, Gl::DEPTH_COMPONENT24, shadow_size, shadow_size);
         for (k, x) in [
             (Gl::TEXTURE_MIN_FILTER, Gl::LINEAR),
             (Gl::TEXTURE_MAG_FILTER, Gl::LINEAR),
@@ -271,7 +283,7 @@ impl Renderer {
         gl.bind_framebuffer(Gl::FRAMEBUFFER, Some(&frame));
         gl.framebuffer_texture_2d(Gl::FRAMEBUFFER, Gl::DEPTH_ATTACHMENT, Gl::TEXTURE_2D, Some(&shadow), 0);
         gl.enable(Gl::DEPTH_TEST);
-        Ok(Renderer { gl, main, depth, vao, count: mesh.index.len() as i32, shadow, frame, rig })
+        Ok(Renderer { gl, main, depth, vao, buffers, count: mesh.index.len() as i32, casting: if fine { mesh.index.len() } else { mesh.solid } as i32, shadow, shadow_size, frame, fine, rig })
     }
 
     pub fn draw(&self, pose: &Pose, cam: &Camera, size: (i32, i32), ground: V3) {
@@ -288,24 +300,24 @@ impl Renderer {
         let light = mul4(&ortho(1.45, 0.5, 8.0), &look_at(v(0.0, 0.5, 0.0) + key * 4.0, v(0.0, 0.5, 0.0)));
 
         gl.bind_vertex_array(Some(&self.vao));
-        let setup = |p: &WebGlProgram| {
-            gl.use_program(Some(p));
-            let u = |n: &str| gl.get_uniform_location(p, n);
-            gl.uniform4fv_with_f32_array(u("u_bones").as_ref(), &bones);
-            gl.uniform_matrix4fv_with_f32_array(u("u_light_proj").as_ref(), false, &light);
-            gl.uniform_matrix4fv_with_f32_array(u("u_view_proj").as_ref(), false, &view_proj);
-            gl.uniform1f(u("u_fluff").as_ref(), pose.fluff);
-            gl.uniform3f(u("u_eye").as_ref(), eye.0, eye.1, eye.2);
-            gl.uniform3f(u("u_key").as_ref(), key.0, key.1, key.2);
-            gl.uniform3f(u("u_ground").as_ref(), ground.0, ground.1, ground.2);
-            gl.uniform1i(u("u_shadow").as_ref(), 0);
+        let setup = |p: &Program| {
+            gl.use_program(Some(&p.0));
+            let u = |n: usize| p.1[n].as_ref();
+            gl.uniform4fv_with_f32_array(u(0), &bones);
+            gl.uniform_matrix4fv_with_f32_array(u(1), false, &light);
+            gl.uniform_matrix4fv_with_f32_array(u(2), false, &view_proj);
+            gl.uniform1f(u(3), pose.fluff);
+            gl.uniform3f(u(4), eye.0, eye.1, eye.2);
+            gl.uniform3f(u(5), key.0, key.1, key.2);
+            gl.uniform3f(u(6), ground.0, ground.1, ground.2);
+            gl.uniform1i(u(7), 0);
         };
         gl.bind_texture(Gl::TEXTURE_2D, None);
         gl.bind_framebuffer(Gl::FRAMEBUFFER, Some(&self.frame));
-        gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
+        gl.viewport(0, 0, self.shadow_size, self.shadow_size);
         gl.clear(Gl::DEPTH_BUFFER_BIT);
         setup(&self.depth);
-        gl.draw_elements_with_i32(Gl::TRIANGLES, self.count, Gl::UNSIGNED_INT, 0);
+        gl.draw_elements_with_i32(Gl::TRIANGLES, self.casting, Gl::UNSIGNED_INT, 0);
 
         gl.bind_framebuffer(Gl::FRAMEBUFFER, None);
         gl.viewport(0, 0, size.0, size.1);
@@ -315,5 +327,19 @@ impl Renderer {
         gl.bind_texture(Gl::TEXTURE_2D, Some(&self.shadow));
         setup(&self.main);
         gl.draw_elements_with_i32(Gl::TRIANGLES, self.count, Gl::UNSIGNED_INT, 0);
+    }
+}
+
+impl Drop for Renderer {
+    /// Changing the level of detail builds a new bird on the same canvas; give back the old one's memory.
+    fn drop(&mut self) {
+        for b in &self.buffers {
+            self.gl.delete_buffer(b.as_ref());
+        }
+        self.gl.delete_vertex_array(Some(&self.vao));
+        self.gl.delete_texture(Some(&self.shadow));
+        self.gl.delete_framebuffer(Some(&self.frame));
+        self.gl.delete_program(Some(&self.main.0));
+        self.gl.delete_program(Some(&self.depth.0));
     }
 }
