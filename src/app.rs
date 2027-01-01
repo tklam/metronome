@@ -171,6 +171,7 @@ struct App {
     prefs: Prefs,
     library: Vec<Track>,
     asked_library: bool,
+    mode: String,
     search: String,
     composer: String,
     study: Option<Study>,
@@ -484,6 +485,7 @@ impl App {
         if !self.wake_audio() {
             return;
         }
+        self.hush();
         let Some(a) = &self.audio else { return };
         let start = a.now() + 0.12;
         self.run = Some(Run { sched: Scheduler::new(&self.cfg, start), queue: VecDeque::new(), current: None, started: start });
@@ -572,7 +574,7 @@ impl App {
             "skip" => return self.skip(arg == "-1"),
             "pet" => {
                 self.pet_until = self.last_frame + 2.6;
-                self.touch.scratch(v(0.17, 1.33, 0.10));
+                self.touch.scratch(v(0.17, 1.09, 0.13));
                 return;
             }
             "save" => {
@@ -724,6 +726,29 @@ impl App {
         if name == "study" {
             self.ask_library();
         }
+        // Metronome, study and tuner are activities, and changing activity stops the last one.
+        // The bird-and-theme tab is only settings, so it leaves the sound alone.
+        if name != "look" && name != self.mode {
+            self.mode = name.into();
+            self.hush();
+            self.sync();
+        }
+    }
+
+    /// Stop everything that sounds or listens.
+    fn hush(&mut self) {
+        if self.run.is_some() {
+            self.stop();
+        }
+        if self.study.is_some() {
+            self.stop_study();
+        }
+        if let Some(a) = &mut self.audio {
+            a.stop_tone();
+        }
+        if self.mic.is_some() {
+            self.toggle_mic();
+        }
     }
 
     fn ask_library(&mut self) {
@@ -815,7 +840,7 @@ impl App {
             return;
         }
         let ends = self.session_end;
-        self.stop_study();
+        self.hush();
         let Some(score) = self.library.get(self.prefs.piece).and_then(|t| Score::unpack(&music::base64(&t.notes)?)) else {
             return self.text("library_note", "That piece could not be read.");
         };
@@ -1188,7 +1213,7 @@ impl App {
                     return;
                 }
                 // Look at whoever is hovering: a point between the bird and the viewer.
-                let near = eye + dir * (eye.len() - 1.3) - v(0.0, 1.17, 0.14);
+                let near = eye + dir * (eye.len() - 1.3) - v(0.0, 0.94, 0.17);
                 self.touch.notice(near.0.atan2(near.2.max(0.05)), -near.1.atan2(near.0.hypot(near.2)));
                 let on_head = matches!(touch::hit(&r.rig, &self.last_pose, eye, dir), Some((Part::Head, _)));
                 let _ = self.canvas.style().set_property("cursor", if on_head { "pointer" } else { "grab" });
@@ -1312,6 +1337,7 @@ pub fn start() -> Result<(), JsValue> {
         prefs: saved.prefs,
         library: vec![],
         asked_library: false,
+        mode: "metronome".into(),
         search: String::new(),
         composer: String::new(),
         study: None,

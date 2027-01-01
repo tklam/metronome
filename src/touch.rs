@@ -17,16 +17,16 @@ pub enum Part {
 pub fn hit(rig: &Rig, pose: &Pose, eye: V3, dir: V3) -> Option<(Part, V3)> {
     let g = rig.solve(pose);
     let mut spots = vec![
-        (Part::Head, HEAD, v(0.0, 1.17, 0.14), 0.27),
-        (Part::Beak, HEAD, v(0.0, 1.08, 0.46), 0.085),
-        (Part::Belly, CHEST, v(0.0, 0.72, 0.08), 0.28),
-        (Part::Belly, PELVIS, v(0.0, 0.42, 0.02), 0.25),
-        (Part::Tail, TAIL, v(0.0, 0.10, -0.42), 0.12),
-        (Part::Tail, TAIL, v(0.0, -0.10, -0.56), 0.12),
+        (Part::Head, HEAD, v(0.0, 0.94, 0.17), 0.275),
+        (Part::Beak, HEAD, v(0.0, 0.84, 0.50), 0.10),
+        (Part::Belly, CHEST, v(0.0, 0.55, 0.08), 0.33),
+        (Part::Belly, PELVIS, v(0.0, 0.29, 0.02), 0.27),
+        (Part::Tail, TAIL, v(0.0, 0.05, -0.50), 0.12),
+        (Part::Tail, TAIL, v(0.0, -0.12, -0.66), 0.12),
     ];
     for (s, wing, leg) in [(1.0, WING_L, LEG_L), (-1.0, WING_R, LEG_R)] {
-        spots.push((Part::Wing(s), wing, v(0.24 * s, 0.72, -0.08), 0.15));
-        spots.push((Part::Wing(s), wing, v(0.18 * s, 0.50, -0.25), 0.13));
+        spots.push((Part::Wing(s), wing, v(0.30 * s, 0.56, -0.09), 0.16));
+        spots.push((Part::Wing(s), wing, v(0.21 * s, 0.34, -0.29), 0.14));
         spots.push((Part::Foot(s), leg + 2, v(0.13 * s, 0.0, 0.05), 0.11));
     }
     spots
@@ -61,7 +61,7 @@ pub struct Touch {
     interest: f32,
 }
 
-const HEAD_AT: V3 = v(0.0, 1.17, 0.14);
+const HEAD_AT: V3 = v(0.0, 0.94, 0.17);
 
 impl Touch {
     pub fn scratching(&self) -> bool {
@@ -209,9 +209,9 @@ mod tests {
     fn a_ray_from_the_front_finds_the_right_part() {
         let rig = Rig::new();
         let at = |x: f32, y: f32| hit(&rig, &Pose::default(), v(x, y, 5.0), v(0.0, 0.0, -1.0)).map(|h| h.0);
-        assert_eq!(at(0.0, 1.35), Some(Part::Head));
-        assert_eq!(at(0.0, 1.07), Some(Part::Beak));
-        assert_eq!(at(0.0, 0.6), Some(Part::Belly));
+        assert_eq!(at(0.0, 1.10), Some(Part::Head));
+        assert_eq!(at(0.0, 0.84), Some(Part::Beak));
+        assert_eq!(at(0.0, 0.5), Some(Part::Belly));
         assert_eq!(at(0.13, 0.0), Some(Part::Foot(1.0)));
         assert_eq!(at(1.5, 1.0), None);
     }

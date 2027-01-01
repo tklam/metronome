@@ -20,9 +20,10 @@ pub const WING_R: usize = 29;
 pub const FANS: usize = 8;
 pub const BONES: usize = 38;
 
-pub const SHOULDER: V3 = v(0.255, 0.90, 0.06);
-pub const WING_TIP: V3 = v(0.045, 0.14, -0.55);
-pub const TAIL_DIR: V3 = v(0.0, -0.80, -0.60);
+pub const SHOULDER: V3 = v(0.298, 0.725, 0.045);
+pub const WING_TIP: V3 = v(0.050, 0.085, -0.575);
+pub const TAIL_DIR: V3 = v(0.0, -0.74, -0.67);
+pub const TAIL_NORMAL: V3 = v(0.0, 0.67, -0.74);
 
 /// Pivot of wing feather group `i`: 0 is next to the spine, FANS-1 the outermost primary.
 fn fan_pivot(i: usize) -> V3 {
@@ -90,7 +91,7 @@ impl Pose {
     pub fn limited(mut self) -> Pose {
         let c = |x: &mut f32, lo: f32, hi: f32| *x = x.clamp(lo, hi);
         c(&mut self.body.0, -0.16, 0.16);
-        c(&mut self.body.1, -0.12, 0.08);
+        c(&mut self.body.1, -0.085, 0.07);
         c(&mut self.body_pitch, -0.35, 0.55);
         c(&mut self.body_roll, -0.35, 0.35);
         c(&mut self.neck_pitch, -0.5, 0.85);
@@ -122,19 +123,19 @@ impl Rig {
             parent[b] = p;
             rest[b] = at;
         };
-        set(PELVIS, WORLD, v(0.0, 0.40, -0.08));
-        set(CHEST, PELVIS, v(0.0, 0.66, 0.0));
-        set(NECK, CHEST, v(0.0, 0.93, 0.07));
-        set(HEAD, NECK, v(0.0, 1.10, 0.12));
-        set(JAW, HEAD, v(0.0, 1.085, 0.34));
-        set(TAIL, PELVIS, v(0.0, 0.30, -0.28));
+        set(PELVIS, WORLD, v(0.0, 0.33, -0.09));
+        set(CHEST, PELVIS, v(0.0, 0.54, -0.01));
+        set(NECK, CHEST, v(0.0, 0.75, 0.06));
+        set(HEAD, NECK, v(0.0, 0.87, 0.12));
+        set(JAW, HEAD, v(0.0, 0.862, 0.335));
+        set(TAIL, PELVIS, v(0.0, 0.26, -0.33));
         for i in 0..5 {
-            set(TAIL_FAN + i, TAIL, v((i as f32 - 2.0) * 0.02, 0.28, -0.30));
+            set(TAIL_FAN + i, TAIL, v((i as f32 - 2.0) * 0.02, 0.24, -0.35));
         }
         for (leg, wing, eye, s) in [(LEG_L, WING_L, EYE_L, 1.0), (LEG_R, WING_R, EYE_R, -1.0)] {
             set(eye, HEAD, crate::bird::eye_centre(s));
-            set(leg, PELVIS, v(0.13 * s, 0.30, 0.0));
-            set(leg + 1, leg, v(0.13 * s, 0.19, 0.085));
+            set(leg, PELVIS, v(0.13 * s, 0.29, -0.01));
+            set(leg + 1, leg, v(0.13 * s, 0.19, 0.10));
             set(leg + 2, leg + 1, v(0.13 * s, 0.06, -0.01));
             set(wing, CHEST, SHOULDER.mirror(s));
             for i in 0..FANS {
@@ -156,9 +157,8 @@ impl Rig {
             local[e] = M::scale(v(1.0, 1.0 - 0.94 * p.blink, 1.0));
         }
         local[TAIL] = M::euler(p.tail_pitch, 0.0, p.tail_yaw);
-        let tail_normal = v(0.0, 0.60, -0.80);
-        for i in 0..5 {
-            local[TAIL_FAN + i] = M::axis(tail_normal, -(i as f32 - 2.0) * 0.16 * p.tail_fan);
+                for i in 0..5 {
+            local[TAIL_FAN + i] = M::axis(TAIL_NORMAL, -(i as f32 - 2.0) * 0.16 * p.tail_fan);
         }
         let o = p.wing_open;
         for (wing, s) in [(WING_L, 1.0), (WING_R, -1.0)] {
