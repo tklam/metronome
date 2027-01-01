@@ -207,10 +207,7 @@ The compositions are in the public domain. The digital editions come from the [M
 
 ## Original metal tracks
 
-The 100 original heavy, death, and Japanese neoclassical-metal tracks below are synthesized from
-procedural riff patterns by this project and are dedicated under
-[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). They do not reproduce
-specific songs or copyrighted arrangements.
+The 100 original heavy, death, and Japanese neoclassical-metal arrangements use separate guitar, bass, melodic lead, and synthesized drum parts. They are generated from procedural riff and melody patterns by this project and dedicated under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/); they do not reproduce specific songs or copyrighted arrangements.
 
 | Piece | Composer | Edition by | Licence | |
 | --- | --- | --- | --- | --- |

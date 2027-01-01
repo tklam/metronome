@@ -139,13 +139,30 @@ struct Voice {
     vibrato: f32,
     left: f32,
     right: f32,
+    noise: u32,
+    noise_amp: f32,
+    noise_decay: f32,
 }
 
 impl Voice {
     fn new(n: &Note, family: u8, rate: f32) -> Voice {
-        let f = 440.0 * 2f32.powf((n.pitch as f32 - 69.0) / 12.0);
+        let f = if family == 6 {
+            match n.pitch {
+                36 => 58.0,
+                38 | 40 => 185.0,
+                _ => 440.0,
+            }
+        } else {
+            440.0 * 2f32.powf((n.pitch as f32 - 69.0) / 12.0)
+        };
         let block = BLOCK as f32 / rate;
         let vel = (n.velocity as f32 / 127.0).clamp(0.25, 1.0);
+        let drum_release = match n.pitch {
+            36 => 0.14,
+            38 | 40 => 0.12,
+            49 | 51 => 0.65,
+            _ => 0.045,
+        };
         let mut v = Voice {
             re: [0.0; PARTIALS],
             im: [0.0; PARTIALS],
@@ -153,7 +170,7 @@ impl Voice {
             amp: [0.0; PARTIALS],
             decay: [1.0; PARTIALS],
             used: 0,
-            sustained: matches!(family, 2..=4),
+            sustained: matches!(family, 2..=4 | 7),
             attack: 1.0,
             release: 1.0,
             env: 0.0,
@@ -162,6 +179,22 @@ impl Voice {
             vibrato: 0.0,
             left: 0.0,
             right: 0.0,
+            noise: (0x9e37_79b9
+                ^ (n.pitch as u32).wrapping_mul(0x85eb_ca6b)
+                ^ n.channel as u32
+                ^ (n.start.to_bits() as u32).wrapping_mul(0xc2b2_ae35))
+                .max(1),
+            noise_amp: if family == 6 {
+                (match n.pitch {
+                    36 => 0.04,
+                    38 | 40 => 0.62,
+                    49 | 51 => 0.52,
+                    _ => 0.42,
+                }) * vel
+            } else {
+                0.0
+            },
+            noise_decay: if family == 6 { (-1.0 / (rate * drum_release)).exp() } else { 1.0 },
         };
         // (attack s, release s, level)
         let (attack, release, level) = match family {
@@ -170,6 +203,8 @@ impl Voice {
             3 => (0.045, 0.09, 0.50),
             4 => (0.020, 0.08, 0.34),
             5 => (0.001, 0.07, 0.60),
+            6 => (0.001, drum_release, 0.80),
+            7 => (0.002, 0.16, 0.82),
             _ => (0.004, 0.14, 1.0),
         };
         v.attack = block / attack;
@@ -181,7 +216,11 @@ impl Voice {
         };
         let organ = [1.0, 0.55, 0.30, 0.28, 0.06, 0.14, 0.03, 0.10, 0.0, 0.0];
         let wind = [1.0, 0.42, 0.26, 0.09, 0.05, 0.02, 0.0, 0.0, 0.0, 0.0];
+        let pitch = n.pitch;
         for k in 0..PARTIALS {
+            if family == 6 && pitch >= 42 {
+                break;
+            }
             let n = (k + 1) as f32;
             let stretch = if family == 0 { (1.0 + 0.00035 * n * n).sqrt() } else { 1.0 };
             let fk = f * n * stretch;
@@ -195,6 +234,8 @@ impl Voice {
                 3 => (wind[k], 0.0),
                 4 => (organ[k], 0.0),
                 5 => (0.62 / n.powf(0.62), 1.8 / (1.0 + 0.22 * k as f32)),
+                6 => (0.52 / n.powf(1.8), 0.0),
+                7 => (1.0 / n.powf(0.72), 0.0),
                 _ => (1.0 / n.powf(1.75 - 0.35 * vel), 3.6 / (1.0 + 0.60 * k as f32)),
             };
             if ring > 0.0 {
@@ -246,11 +287,20 @@ impl Voice {
             (self.re[k], self.im[k]) = (re * fix, im * fix);
         }
         for i in 0..n {
+            if self.noise_amp > 0.0004 {
+                let mut x = self.noise;
+                x ^= x << 13;
+                x ^= x >> 17;
+                x ^= x << 5;
+                self.noise = x;
+                mono[i] += (x as i32 as f32 / i32::MAX as f32) * self.noise_amp;
+                self.noise_amp *= self.noise_decay;
+            }
             l[i] += mono[i] * self.left;
             r[i] += mono[i] * self.right;
         }
         self.age += n as i64;
-        held && self.sustained || loudest > 0.0004 || self.age < (0.1 * rate) as i64
+        held && self.sustained || loudest > 0.0004 || self.noise_amp > 0.0004 || self.age < (0.1 * rate) as i64
     }
 }
 
@@ -443,5 +493,27 @@ mod tests {
             }
         }
         println!("{} pieces; heaviest uses {:.1}% of real time; loudest peak {loudest:.2}", all.len(), slowest * 100.0);
+    }
+
+    #[test]
+    fn original_metal_tracks_have_guitar_bass_lead_and_drums() {
+        let text = std::fs::read_to_string("web/music.json").unwrap();
+        let all: Vec<serde_json::Value> = serde_json::from_str(&text).unwrap();
+        let tracks: Vec<_> = all.iter().filter(|x| x["composer"] == "Metronome Originals").collect();
+        assert_eq!(tracks.len(), 100);
+        for track in tracks {
+            let score = Score::unpack(&base64(track["notes"].as_str().unwrap()).unwrap()).unwrap();
+            let channels: std::collections::HashSet<_> = score.notes.iter().map(|n| n.channel).collect();
+            let families: std::collections::HashSet<_> = score.notes.iter().map(|n| n.family).collect();
+            let melody: std::collections::HashSet<_> = score.notes.iter()
+                .filter(|n| n.channel == 2)
+                .map(|n| n.pitch)
+                .collect();
+            for channel in [0, 1, 2, 9] {
+                assert!(channels.contains(&channel), "{} missing channel {channel}", track["title"]);
+            }
+            assert!(families.contains(&6) && families.contains(&7));
+            assert!(melody.len() >= 7, "{}", track["title"]);
+        }
     }
 }
