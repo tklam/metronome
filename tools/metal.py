@@ -6,8 +6,14 @@ the end. No existing melody, riff or title is quoted.
 
 `compose(i)` returns notes as (quarter, length, pitch, velocity, family, channel), tempos as
 (quarter, microseconds per quarter) and a description. The same i always gives the same song.
+
+tools/build_library.py packs the songs for the web app. Run by itself, with nothing but Python, this file
+writes them as standard MIDI files instead, which the app does not use:
+
+    python3 tools/metal.py OUT_DIR           # all 100
+    python3 tools/metal.py OUT_DIR 5 15 20   # only tracks 005, 015 and 020
 """
-import random
+import argparse, pathlib, random
 
 # Families understood by src/music.rs.
 PIANO, STRINGS, DRUMS, GUITAR, MUTED, BASS = 0, 2, 6, 7, 8, 9
@@ -884,3 +890,83 @@ def compose(i):
     players = "Twin electric guitars, bass" + (", piano" if PIANO in kinds else "") + (", strings" if STRINGS in kinds else "") + " and drums"
     return dict(notes=notes, tempos=s.tempos, opus=label, style="Japanese speed metal" if japan else "Shred metal",
                 death=dark, instruments=players)
+
+
+TITLES = ("Iron Circuit", "Crimson Ascension", "Black Anvil", "Neon Requiem", "Thousand Blades", "Midnight Overture",
+          "Furnace Kingdom", "Eclipse Engine", "Silent Guillotine", "Shattered Halo")
+
+
+def title(i):
+    return f"{TITLES[i % 10]} {i + 1:03d}"
+
+
+# ---- MIDI files ----------------------------------------------------------------------------------------
+
+TICKS = 480  # per quarter note
+# Name, MIDI channel, General MIDI program (from 0). Palm mutes get their own track, as they need their own sound.
+PARTS = {RHYTHM: ("Rhythm guitar", 0, 30), LOW: ("Bass", 1, 34), LEAD: ("Lead guitar", 2, 30), TWIN: ("Lead guitar 2", 3, 29),
+         KEYS: ("Piano", 4, 0), PADS: ("Strings", 5, 48), KIT: ("Drums", 9, 0)}
+PALM = ("Rhythm guitar, palm-muted", 6, 28)
+
+
+def midi(i):
+    """Song i as the bytes of a format 1 MIDI file: a tempo track, then one track for each part."""
+    def size(n):
+        out = [n & 127]
+        while n := n >> 7:
+            out.append(n & 127 | 128)
+        return bytes(reversed(out))
+
+    def meta(kind, data):
+        return bytes([255, kind]) + size(len(data)) + data
+
+    def track(events):  # (tick, order within the tick, message)
+        out, last = bytearray(), 0
+        for tick, _, message in sorted(events):
+            out += size(tick - last) + message
+            last = tick
+        out += size(0) + meta(0x2F, b"")
+        return b"MTrk" + len(out).to_bytes(4, "big") + out
+
+    song = compose(i)
+    parts = {}
+    for q, length, pitch, vel, family, ch in song["notes"]:
+        start = round(q * TICKS)
+        held = parts.setdefault(PALM if family == MUTED else PARTS[ch], {}).setdefault(pitch, {})
+        end, loud = max(start + 1, round((q + length) * TICKS)), vel
+        if start in held:  # two parts of the texture meet on one note
+            end, loud = max(end, held[start][0]), max(vel, held[start][1])
+        held[start] = end, loud
+    tracks = [track([(0, 0, meta(3, title(i).encode())), (0, 1, meta(2, b"CC0 1.0 Universal, Metronome project")),
+                     (0, 2, meta(1, song["opus"].encode())), (0, 3, meta(0x58, bytes([4, 2, 24, 8])))]
+                    + [(round(q * TICKS), 4, meta(0x51, us.to_bytes(3, "big"))) for q, us in song["tempos"]])]
+    for (name, ch, program), pitches in sorted(parts.items(), key=lambda x: x[0][1]):
+        events = [(0, 0, meta(3, name.encode())), (0, 1, bytes([0xC0 | ch, program]))]
+        for pitch, held in pitches.items():
+            starts = sorted(held)
+            for start, after in zip(starts, starts[1:] + [None]):
+                end, vel = held[start]
+                # A key must be let go before it is struck again.
+                end = min(end, after) if after else end
+                events += [(start, 3, bytes([0x90 | ch, pitch, vel])), (end, 2, bytes([0x80 | ch, pitch, 0]))]
+        tracks.append(track(events))
+    head = b"".join(n.to_bytes(2, "big") for n in (1, len(tracks), TICKS))
+    return b"MThd" + len(head).to_bytes(4, "big") + head + b"".join(tracks)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Write the original metal songs as MIDI files.")
+    ap.add_argument("out", type=pathlib.Path, help="folder for the .mid files; made if missing")
+    ap.add_argument("track", type=int, nargs="*", help="track numbers, 1 to 100 (default: all)")
+    args = ap.parse_args()
+    if bad := [n for n in args.track if not 1 <= n <= 100]:
+        ap.error(f"no such track: {bad[0]}")
+    args.out.mkdir(parents=True, exist_ok=True)
+    numbers = args.track or range(1, 101)
+    for n in numbers:
+        (args.out / f"{n:03d} {title(n - 1)[:-4]}.mid").write_bytes(midi(n - 1))
+    print(len(numbers), "MIDI files written to", args.out)
+
+
+if __name__ == "__main__":
+    main()

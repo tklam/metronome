@@ -187,15 +187,11 @@ def varint(n):
 STEP = 240  # time units in a quarter note
 
 
-TITLES = ("Iron Circuit", "Crimson Ascension", "Black Anvil", "Neon Requiem", "Thousand Blades", "Midnight Overture",
-          "Furnace Kingdom", "Eclipse Engine", "Silent Guillotine", "Shattered Halo")
-
-
 def pack_metal_track(index):
     """One of the original songs composed by tools/metal.py."""
     song = metal.compose(index)
     packed, secs = pack_notes(song["notes"], song["tempos"], None)
-    return dict(title=f"{TITLES[index % 10]} {index + 1:03d}", composer="Metronome Originals", opus=song["opus"],
+    return dict(title=metal.title(index), composer="Metronome Originals", opus=song["opus"],
                 instruments=song["instruments"], style=song["style"] + (", death metal" if song["death"] else ""), secs=round(secs),
                 licence="CC0 1.0 Universal", by="Metronome project", url="https://github.com/tklam/metronome",
                 notes=base64.b64encode(packed).decode())

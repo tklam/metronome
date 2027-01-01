@@ -46,7 +46,15 @@ under **Settings > Pages > Source: GitHub Actions**.
 | `src/app.rs` | Page glue, themes, saved setups. |
 | `tools/bake_bird.py` | Rebuilds `src/body.sdf`, the bird's body form, from a CC0 sculpt (needs Blender). |
 | `tools/build_library.py` | Rebuilds `web/music.json` from the Mutopia Project and adds the original metal tracks (`metal` rebuilds only those). |
-| `tools/metal.py` | Composes the 100 original metal songs: themes, riffs, solos, drums and song forms. |
+| `tools/metal.py` | Composes the 100 original metal songs: themes, riffs, solos, drums and song forms. Also exports them as MIDI. |
+
+## The metal songs as MIDI
+
+    python3 tools/metal.py OUT_DIR           # all 100
+    python3 tools/metal.py OUT_DIR 5 15 20   # only these tracks
+
+This needs only Python 3.8 or later. Each instrument has its own track, with General MIDI sounds. The web app
+does not use these files.
 
 ## The bird
 
