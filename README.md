@@ -8,8 +8,9 @@ rigged 3D Pacific parrotlet that dances to whatever rhythm you set and likes its
 - **Metronome:** any meter from 1/2 to 16/16, four accent levels per beat, and eleven note values (halves,
   quarters, eighths, triplets, a polyrhythm and more) that can each be heard, seen, or both. Swing, tap tempo,
   count-in, speed trainer, silent bars, practice timer, seven sounds, saved setups.
-- **Study:** 200 baroque and classical instrumental pieces, played by a built-in synthesiser, with an
-  optional 16 Hz pulse. Pick one yourself, shuffle, or let **Random piece** choose from what the list shows.
+- **Study:** 200 baroque and classical pieces plus 100 original synthesized metal tracks, covering heavy,
+  death, and Japanese neoclassical styles. Played by a built-in synthesiser, with an optional 16 Hz pulse.
+  Pick one yourself, shuffle, or let **Random piece** choose from what the list shows.
 - **Tuner and tone generator:** chromatic, adjustable A4. The microphone is analysed on your device only.
 - **The bird:** dances, looks at your pointer, and responds to touch.
 - **Themes:** Forest (the default), two more dark, three light, automatic, or your own colours.
@@ -43,7 +44,7 @@ under **Settings > Pages > Source: GitHub Actions**.
 | `src/render.rs` | WebGL2 renderer with shadows and feather shading. |
 | `src/app.rs` | Page glue, themes, saved setups. |
 | `tools/bake_bird.py` | Rebuilds `src/body.sdf`, the bird's body form, from a CC0 sculpt (needs Blender). |
-| `tools/build_library.py` | Rebuilds `web/music.json` from the Mutopia Project. |
+| `tools/build_library.py` | Rebuilds `web/music.json` from the Mutopia Project and adds original metal tracks. |
 
 ## The bird
 
@@ -79,5 +80,6 @@ something to try, not a proven aid.
 
 The code is under the GNU General Public License, version 3 or later: see [LICENSE](LICENSE).
 
-The music data in `web/music.json` is separate. Each edition keeps its own terms (public domain, CC BY or
-CC BY-SA), listed with its editor in [MUSIC_CREDITS.md](MUSIC_CREDITS.md).
+The music data in `web/music.json` is separate. Mutopia editions keep their own terms (public domain, CC BY or
+CC BY-SA). The 100 original heavy, death, and Japanese neoclassical-metal tracks are licensed CC0 1.0.
+Sources and terms are listed in [MUSIC_CREDITS.md](MUSIC_CREDITS.md).

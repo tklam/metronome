@@ -204,3 +204,113 @@ The compositions are in the public domain. The digital editions come from the [M
 | Symphony No. 25 - KV183 (1st Movement) | W. A. Mozart | Stelios Samelis | Public Domain | [source](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1380) |
 | Sonata No. 6 (3rd Movement: Presto) | L. V. Beethoven | Stelios Samelis | Public Domain | [source](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=994) |
 | 28 melodische Übungsstücke (No. 9) | A. Diabelli | Alberto Simões | Creative Commons Attribution-ShareAlike 3.0 | [source](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=415) |
+
+## Original metal tracks
+
+The 100 original heavy, death, and Japanese neoclassical-metal tracks below are synthesized from
+procedural riff patterns by this project and are dedicated under
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). They do not reproduce
+specific songs or copyrighted arrangements.
+
+| Piece | Composer | Edition by | Licence | |
+| --- | --- | --- | --- | --- |
+| Iron Circuit 001 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Crimson Ascension 002 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Black Anvil 003 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Neon Requiem 004 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Thousand Blades 005 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Midnight Overture 006 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Furnace Kingdom 007 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Eclipse Engine 008 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Silent Guillotine 009 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Shattered Halo 010 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Iron Circuit 011 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Crimson Ascension 012 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Black Anvil 013 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Neon Requiem 014 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Thousand Blades 015 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Midnight Overture 016 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Furnace Kingdom 017 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Eclipse Engine 018 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Silent Guillotine 019 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Shattered Halo 020 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Iron Circuit 021 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Crimson Ascension 022 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Black Anvil 023 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Neon Requiem 024 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Thousand Blades 025 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Midnight Overture 026 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Furnace Kingdom 027 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Eclipse Engine 028 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Silent Guillotine 029 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Shattered Halo 030 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Iron Circuit 031 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Crimson Ascension 032 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Black Anvil 033 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Neon Requiem 034 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Thousand Blades 035 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Midnight Overture 036 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Furnace Kingdom 037 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Eclipse Engine 038 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Silent Guillotine 039 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Shattered Halo 040 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Iron Circuit 041 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Crimson Ascension 042 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Black Anvil 043 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Neon Requiem 044 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Thousand Blades 045 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Midnight Overture 046 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Furnace Kingdom 047 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Eclipse Engine 048 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Silent Guillotine 049 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Shattered Halo 050 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Iron Circuit 051 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Crimson Ascension 052 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Black Anvil 053 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Neon Requiem 054 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Thousand Blades 055 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Midnight Overture 056 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Furnace Kingdom 057 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Eclipse Engine 058 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Silent Guillotine 059 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Shattered Halo 060 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Iron Circuit 061 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Crimson Ascension 062 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Black Anvil 063 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Neon Requiem 064 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Thousand Blades 065 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Midnight Overture 066 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Furnace Kingdom 067 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Eclipse Engine 068 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Silent Guillotine 069 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Shattered Halo 070 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Iron Circuit 071 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Crimson Ascension 072 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Black Anvil 073 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Neon Requiem 074 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Thousand Blades 075 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Midnight Overture 076 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Furnace Kingdom 077 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Eclipse Engine 078 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Silent Guillotine 079 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Shattered Halo 080 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Iron Circuit 081 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Crimson Ascension 082 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Black Anvil 083 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Neon Requiem 084 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Thousand Blades 085 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Midnight Overture 086 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Furnace Kingdom 087 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Eclipse Engine 088 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Silent Guillotine 089 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Shattered Halo 090 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Iron Circuit 091 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Crimson Ascension 092 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Black Anvil 093 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Neon Requiem 094 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Thousand Blades 095 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Midnight Overture 096 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Furnace Kingdom 097 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Eclipse Engine 098 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Silent Guillotine 099 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
+| Shattered Halo 100 | Metronome Originals | Metronome project | CC0 1.0 Universal | [project source](https://github.com/tklam/metronome) |
