@@ -26,6 +26,10 @@ jobs:
           version=$(grep -A1 'name = "wasm-bindgen"' Cargo.lock | tail -1 | cut -d'"' -f2)
           cargo install wasm-bindgen-cli --version "$version" --locked
       - run: ./build.sh
+      - name: Give this release its own file addresses, so browsers never mix it with a cached one
+        run: |
+          sed -i "s/?v=dev/?v=$GITHUB_SHA/; s/version = 'dev'/version = '$GITHUB_SHA'/" web/index.html
+          test "$(grep -c "$GITHUB_SHA" web/index.html)" = 2
       - run: cp LICENSE MUSIC_CREDITS.md web/ && rm -f web/pkg/.gitignore
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

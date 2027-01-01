@@ -29,7 +29,7 @@ h1{font-size:22px;font-weight:700;line-height:1.2}
 #bird{flex:1;min-height:0;width:100%;touch-action:pan-y;cursor:grab}
 #bird:active{cursor:grabbing}
 #flash_sheet{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
-#no_bird{position:absolute;inset:30% 24px auto;text-align:center}
+#no_bird{position:absolute;inset:30% 24px auto;text-align:center;overflow-wrap:anywhere}#no_bird button{margin-top:14px}#no_bird:empty{display:none}
 #count{position:absolute;inset:12% 24px auto auto;font-size:120px;font-weight:700;line-height:1;pointer-events:none}
 #deck{position:relative;display:grid;gap:12px;padding:16px 24px 20px;background:var(--deck)}
 #deck button{background:var(--field)}
