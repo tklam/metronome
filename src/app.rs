@@ -45,7 +45,7 @@ struct Theme {
 }
 impl Default for Theme {
     fn default() -> Self {
-        Theme { name: "Auto".into(), mode: "light".into(), ground: "#a9bf9d".into(), accent: "#17766f".into() }
+        Theme { name: "Forest".into(), mode: "light".into(), ground: "#a9bf9d".into(), accent: "#17766f".into() }
     }
 }
 
@@ -572,9 +572,10 @@ impl App {
                 return self.play_piece(0.0);
             }
             "skip" => return self.skip(arg == "-1"),
+            "random" => return self.random_piece(),
             "pet" => {
                 self.pet_until = self.last_frame + 2.6;
-                self.touch.scratch(v(0.17, 1.09, 0.13));
+                self.touch.scratch(v(0.17, 1.28, 0.13));
                 return;
             }
             "save" => {
@@ -788,11 +789,36 @@ impl App {
         });
     }
 
+    /// Does a piece pass the search box and the composer menu?
+    fn listed(&self, t: &Track) -> bool {
+        let words = format!("{} {} {} {}", t.title, t.composer, t.opus, t.instruments).to_lowercase();
+        (self.composer.is_empty() || t.composer == self.composer) && self.search.split_whitespace().all(|w| words.contains(w))
+    }
+
+    fn roll(&mut self, n: usize) -> usize {
+        self.dice ^= self.dice << 13;
+        self.dice ^= self.dice >> 17;
+        self.dice ^= self.dice << 5;
+        self.dice as usize % n
+    }
+
+    /// Play a piece picked at random from those the library is showing.
+    fn random_piece(&mut self) {
+        let mut from: Vec<usize> = (0..self.library.len()).filter(|&i| self.listed(&self.library[i])).collect();
+        if from.len() > 1 {
+            from.retain(|&i| i != self.prefs.piece);
+        }
+        if from.is_empty() {
+            return self.text("library_note", "No piece matches the search, so there is nothing to pick from.");
+        }
+        self.prefs.piece = from[self.roll(from.len())];
+        self.play_piece(0.0);
+    }
+
     fn draw_library(&self) {
         let mut shown = 0;
         let rows = self.library.iter().enumerate().fold(String::new(), |mut s, (i, t)| {
-            let words = format!("{} {} {} {}", t.title, t.composer, t.opus, t.instruments).to_lowercase();
-            if (!self.composer.is_empty() && t.composer != self.composer) || !self.search.split_whitespace().all(|w| words.contains(w)) {
+            if !self.listed(t) {
                 return s;
             }
             shown += 1;
@@ -873,10 +899,7 @@ impl App {
         self.prefs.piece = if back {
             (i + n - 1) % n
         } else if self.prefs.shuffle && n > 1 {
-            self.dice ^= self.dice << 13;
-            self.dice ^= self.dice >> 17;
-            self.dice ^= self.dice << 5;
-            (i + 1 + self.dice as usize % (n - 1)) % n
+            (i + 1 + self.roll(n - 1)) % n
         } else {
             (i + 1) % n
         };
@@ -1015,7 +1038,7 @@ impl App {
         let now = a.now();
         // Hidden tabs get timers only about once a second, so look further ahead there.
         let ahead = if self.doc.hidden() { 2.2 } else { 0.12 };
-        r.sched.catch_up(now);
+        r.sched.catch_up(&self.cfg, now);
         let (played, mut events) = (self.cfg.clone(), vec![]);
         r.sched.advance(&mut self.cfg, now + ahead, |e| events.push(e));
         for e in events {
@@ -1213,7 +1236,7 @@ impl App {
                     return;
                 }
                 // Look at whoever is hovering: a point between the bird and the viewer.
-                let near = eye + dir * (eye.len() - 1.3) - v(0.0, 0.94, 0.17);
+                let near = eye + dir * (eye.len() - 1.3) - v(0.0, 1.11, 0.17);
                 self.touch.notice(near.0.atan2(near.2.max(0.05)), -near.1.atan2(near.0.hypot(near.2)));
                 let on_head = matches!(touch::hit(&r.rig, &self.last_pose, eye, dir), Some((Part::Head, _)));
                 let _ = self.canvas.style().set_property("cursor", if on_head { "pointer" } else { "grab" });

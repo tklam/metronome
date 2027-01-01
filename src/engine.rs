@@ -308,9 +308,13 @@ impl Scheduler {
     }
 
     /// If timers stalled (a sleeping laptop), skip ahead instead of firing a burst.
-    pub fn catch_up(&mut self, now: f64) {
-        if self.base_time < now - 0.25 {
-            self.base_time = now;
+    /// What counts is how overdue the next strike is, not how long ago the last one was:
+    /// at slow tempos the last one is always long ago.
+    pub fn catch_up(&mut self, cfg: &Config, now: f64) {
+        let next = self.grid.iter().map(|e| e.pos).find(|p| *p > self.last + EPS).unwrap_or(cfg.bar_ticks());
+        let due = self.base_time + (next - self.base_pos).max(0.0) * cfg.secs_per_tick();
+        if due < now - 0.25 {
+            self.base_time += now - due;
         }
     }
 
@@ -516,6 +520,45 @@ mod tests {
         assert_eq!(c.bpm, 118.0);
         run(&mut c, 30.0);
         assert_eq!(c.bpm, 125.0);
+    }
+
+    /// Drive the scheduler as the app does, every 25 ms with a short look-ahead.
+    fn live(c: &mut Config, secs: f64, asleep: std::ops::Range<f64>) -> Vec<f64> {
+        let (mut s, mut out) = (Scheduler::new(c, 0.12), vec![]);
+        for i in 0..(secs / 0.025) as usize {
+            let now = i as f64 * 0.025;
+            if !asleep.contains(&now) {
+                s.catch_up(c, now);
+                s.advance(c, now + 0.12, |e| if e.at.heard != 0 { out.push(e.time) });
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn every_tempo_keeps_time_when_run_live() {
+        for bpm in MIN_BPM as usize..=MAX_BPM as usize {
+            for layer in [0, 1, 3, 5] {
+                let mut c = Config { bpm: bpm as f64, ..Default::default() };
+                only(&mut c, &[layer]);
+                let gap = LAYERS[layer].ticks * c.secs_per_tick();
+                let t = live(&mut c, gap * 4.0 + 1.0, 0.0..0.0);
+                assert!(t.len() >= 4, "{bpm} BPM, layer {layer}: {} strikes", t.len());
+                assert!(t.windows(2).all(|w| (w[1] - w[0] - gap).abs() < 1e-6), "{bpm} BPM, layer {layer}");
+            }
+        }
+    }
+
+    #[test]
+    fn waking_from_sleep_resumes_without_a_burst() {
+        for bpm in [40.0, 120.0] {
+            let mut c = Config { bpm, ..Default::default() };
+            only(&mut c, &[3]);
+            let t = live(&mut c, 70.0, 5.0..60.0);
+            let late: Vec<_> = t.iter().filter(|t| **t > 5.2).collect();
+            assert!((60.0..60.3).contains(late[0]), "picks up at once");
+            assert!(late.windows(2).all(|w| (w[1] - w[0] - 60.0 / bpm).abs() < 1e-6));
+        }
     }
 
     #[test]

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-mode="dark" style="--ground:#3f6b57;--accent:#e0b27a">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -98,7 +98,7 @@
       <p id="now_by"></p>
       <p id="now_credit" class="hint"></p>
       <input id="seek" type="range" min="0" max="100" step="0.1" value="0" aria-label="Position in the piece">
-      <div class="sentence"><button data-a="skip" data-v="-1">Previous</button><button id="study_play" class="main" data-a="study">Play music</button><button data-a="skip" data-v="1">Next</button><span id="now_time"></span></div>
+      <div class="sentence"><button data-a="skip" data-v="-1">Previous</button><button id="study_play" class="main" data-a="study">Play music</button><button data-a="skip" data-v="1">Next</button><button data-a="random">Random piece</button><span id="now_time"></span></div>
     </div>
     <div class="fields">
       <label><span>Music volume <output id="music_out"></output></span><input id="music" type="range" min="0" max="100"></label>

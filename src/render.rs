@@ -181,12 +181,12 @@ pub struct Camera {
 }
 
 impl Camera {
-    const TARGET: V3 = v(0.0, 0.44, 0.0);
+    const TARGET: V3 = v(0.0, 0.48, 0.0);
     const FOV: f32 = 0.46;
 
     pub fn eye(&self, aspect: f32) -> V3 {
         // Stand back far enough that the bird fits a narrow window too.
-        let dist = 4.6 * self.zoom * (0.80 / aspect).max(1.0);
+        let dist = 5.0 * self.zoom * (0.80 / aspect).max(1.0);
         let (sy, cy) = self.yaw.sin_cos();
         let (sp, cp) = self.pitch.sin_cos();
         Self::TARGET + v(sy * cp, sp, cy * cp) * dist

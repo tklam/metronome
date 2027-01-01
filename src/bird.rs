@@ -1,4 +1,4 @@
-//! Builds the parrotlet: a smooth body from a signed distance field, thousands of
+//! Builds the parrotlet: a sculpted body held as a distance field, thousands of
 //! contour feathers laid over it, flight and tail feathers, beak, eyes, feet and
 //! the branch. Every vertex carries four bone weights.
 
@@ -44,34 +44,57 @@ fn hex(c: u32) -> V3 {
 
 // ---------------------------------------------------------------- body shape
 
-fn ellipsoid(p: V3, c: V3, r: V3, tilt: f32) -> f32 {
-    let q = p - c;
-    let (s, k) = tilt.sin_cos();
-    let q = v(q.0 / r.0, (q.1 * k + q.2 * s) / r.1, (q.2 * k - q.1 * s) / r.2);
-    let k0 = q.len();
-    let k1 = v(q.0 / r.0, q.1 / r.1, q.2 / r.2).len();
-    if k1 < 1e-6 { -r.0 } else { k0 * (k0 - 1.0) / k1 }
-}
-fn blend(a: f32, b: f32, k: f32) -> f32 {
-    let h = (k - (a - b).abs()).max(0.0) / k;
-    a.min(b) - h * h * k * 0.25
+const HEAD_C: V3 = v(0.0, 1.10, 0.20);
+
+/// Distances to a sculpted body, sampled on a grid. Made by tools/bake_bird.py from a CC0 model.
+struct Form {
+    size: [usize; 3],
+    step: f32,
+    lo: V3,
+    d: Vec<f32>,
 }
 
-const HEAD_C: V3 = v(0.0, 0.930, 0.195);
+thread_local!(static FORM: Form = {
+    let b = include_bytes!("body.sdf");
+    let int = |i: usize| u16::from_le_bytes([b[i], b[i + 1]]) as usize;
+    let real = |i: usize| f32::from_le_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]);
+    Form {
+        size: [int(0), int(2), int(4)],
+        step: real(6),
+        lo: v(real(10), real(14), real(18)),
+        d: b[22..].chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]]) as f32 * 1e-5).collect(),
+    }
+});
+
+impl Form {
+    /// Cubic B-spline interpolation, so that the surface and its normals are smooth at any density.
+    fn at(&self, p: V3) -> f32 {
+        let q = (v(p.0.abs(), p.1, p.2) - self.lo) * (1.0 / self.step);
+        let axis = |x: f32, n: usize| {
+            let x = x.clamp(1.0, n as f32 - 2.001);
+            let (i, f) = (x as usize, x.fract());
+            let g = 1.0 - f;
+            (i - 1, [g * g * g / 6.0, (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, (4.0 - 6.0 * g * g + 3.0 * g * g * g) / 6.0, f * f * f / 6.0])
+        };
+        let ((i, wx), (j, wy), (k, wz)) = (axis(q.0, self.size[0]), axis(q.1, self.size[1]), axis(q.2, self.size[2]));
+        let mut sum = 0.0;
+        for (c, wz) in wz.iter().enumerate() {
+            for (b, wy) in wy.iter().enumerate() {
+                let row = ((k + c) * self.size[1] + j + b) * self.size[0] + i;
+                let line: f32 = self.d[row..row + 4].iter().zip(&wx).map(|(d, w)| d * w).sum();
+                sum += line * wy * wz;
+            }
+        }
+        // Beyond the grid, add the distance back to it.
+        let hi = self.lo + v(self.size[0] as f32, self.size[1] as f32, self.size[2] as f32) * self.step;
+        let out = v((p.0.abs() - hi.0).max(0.0), (p.1 - hi.1).max(self.lo.1 - p.1).max(0.0), (p.2 - hi.2).max(self.lo.2 - p.2).max(0.0));
+        sum + out.len()
+    }
+}
 
 /// Distance to the plumage surface. Symmetric in x.
 pub fn body(p: V3) -> f32 {
-    let p = v(p.0.abs(), p.1, p.2);
-    // Proportions measured from photographs of perched birds: about 1.6 times as tall as
-    // wide, the head two fifths of the height, no visible neck, belly down on the perch.
-    let mut d = ellipsoid(p, v(0.0, 0.49, -0.045), v(0.345, 0.43, 0.315), 0.62); // trunk
-    d = blend(d, ellipsoid(p, v(0.0, 0.54, 0.095), v(0.320, 0.30, 0.250), 0.25), 0.16); // breast
-    d = blend(d, ellipsoid(p, v(0.0, 0.79, 0.060), v(0.262, 0.25, 0.240), 0.3), 0.20); // nape
-    d = blend(d, ellipsoid(p, HEAD_C, v(0.258, 0.212, 0.268), 0.0), 0.12); // skull
-    d = blend(d, ellipsoid(p, v(0.105, 0.870, 0.250), v(0.150, 0.145, 0.170), 0.0), 0.10); // cheeks
-    d = blend(d, ellipsoid(p, v(0.0, 0.275, 0.030), v(0.250, 0.185, 0.210), 0.0), 0.20); // belly
-    d = blend(d, ellipsoid(p, v(0.0, 0.27, -0.285), v(0.165, 0.22, 0.130), 0.75), 0.18); // rump
-    blend(d, ellipsoid(p, v(0.135, 0.20, 0.030), v(0.100, 0.105, 0.105), 0.0), 0.16) // thighs
+    FORM.with(|f| f.at(p))
 }
 fn grad(p: V3) -> V3 {
     let e = 0.004;
@@ -91,28 +114,27 @@ fn surface(from: V3, dir: V3) -> V3 {
     from + dir * t
 }
 fn eye_surface(s: f32) -> V3 {
-    surface(HEAD_C, v(0.80, 0.17, 0.57).norm()).mirror(s)
+    surface(HEAD_C, v(0.81, 0.24, 0.54).norm()).mirror(s)
 }
 const EYE_R0: f32 = 0.042;
 pub fn eye_centre(s: f32) -> V3 {
     let p = eye_surface(s);
     p - grad(p) * 0.026
 }
-const BEAK: V3 = v(0.0, 0.900, 0.465);
+const BEAK: V3 = v(0.0, 1.10, 0.47);
 
 /// Smooth skin weights for anything lying on the body.
 fn body_weights(p: V3) -> Weights {
     let s = p.1 + 0.18 * (p.2 - 0.1);
-    let (a, b, t) = if s < 0.54 {
-        (PELVIS, CHEST, smooth(0.28, 0.54, s))
-    } else if s < 0.76 {
-        (CHEST, NECK, smooth(0.56, 0.76, s))
-    } else {
-        (NECK, HEAD, smooth(0.76, 0.89, s))
-    };
-    let tail = 0.8 * smooth(-0.30, -0.44, p.2) * smooth(0.42, 0.20, p.1);
+    if s > 0.66 {
+        // The neck bends over its whole length, so that throat and nape never crease.
+        let (neck, head) = (smooth(0.66, 0.96, s), smooth(0.82, 1.05, s));
+        return [(CHEST, 1.0 - neck), (NECK, neck * (1.0 - head)), (HEAD, neck * head), (WORLD, 0.0)];
+    }
+    let (a, b, t) = (PELVIS, CHEST, smooth(0.32, 0.66, s));
+    let tail = smooth(-0.34, -0.50, p.2) * smooth(0.34, 0.06, p.1);
     let leg = if p.0 > 0.0 { LEG_L } else { LEG_R };
-    let thigh = 0.55 * smooth(0.13, 0.03, (p - v(0.13 * p.0.signum(), 0.14, 0.04)).len());
+    let thigh = 0.5 * smooth(0.13, 0.03, (p - v(0.15 * p.0.signum(), 0.13, 0.03)).len());
     let rest = 1.0 - tail - thigh * (1.0 - tail);
     [(a, (1.0 - t) * rest), (b, t * rest), (TAIL, tail), (leg, thigh * (1.0 - tail))]
 }
@@ -124,12 +146,12 @@ fn body_weights(p: V3) -> Weights {
 fn plumage(p: V3) -> V3 {
     let (face, crown, belly) = (hex(0x429caf), hex(0x378696), hex(0x8dc6cb));
     let (breast, back, cobalt) = (hex(0x64b1bb), hex(0x497e89), hex(0x2a44b0));
-    let front = smooth(-0.12, 0.20, p.2 - 0.25 * (p.1 - 0.5));
-    let low = belly.mix(breast, smooth(0.16, 0.62, p.1));
+    let front = smooth(-0.17, 0.13, p.2 - 0.32 * (p.1 - 0.7));
+    let low = belly.mix(breast, smooth(0.20, 0.75, p.1));
     let trunk = back.mix(low, front);
     let head = crown.mix(face, smooth(0.12, 0.36, p.2));
-    let mut c = trunk.mix(head, smooth(0.68, 0.86, p.1 + 0.25 * (p.2 - 0.1)));
-    let rump = smooth(-0.20, -0.29, p.2) * smooth(0.46, 0.35, p.1);
+    let mut c = trunk.mix(head, smooth(0.80, 1.00, p.1 + 0.25 * (p.2 - 0.1)));
+    let rump = smooth(-0.34, -0.44, p.2) * smooth(0.50, 0.38, p.1) * smooth(0.02, 0.14, p.1 - 0.9 * (p.2 + 0.52));
     c = c.mix(cobalt, rump * 0.9);
     // The streak runs back from the eye and down a little.
     let e = eye_surface(1.0);
@@ -145,8 +167,8 @@ fn plumage(p: V3) -> V3 {
 /// Which way feathers lie: back from the beak on the head, then down and back.
 fn lie(p: V3, n: V3) -> V3 {
     let from_beak = (p - BEAK).norm();
-    let down = v(p.0 * 0.15, -0.9, -0.40);
-    from_beak.mix(down, smooth(0.88, 0.66, p.1)).perp(n)
+    let down = v(p.0 * 0.15, -0.82, -0.55);
+    from_beak.mix(down, smooth(1.04, 0.82, p.1)).perp(n)
 }
 
 // ---------------------------------------------------------------- builder
@@ -229,7 +251,7 @@ impl Mesh {
 
     fn ball(&mut self, c: V3, r: V3, mat: f32, colour: impl Fn(V3) -> V3, w: Weights) {
         let base = self.count();
-        let (rows, cols) = (20u32, 28u32);
+        let (rows, cols) = (36u32, 52u32);
         for i in 0..rows {
             let a = i as f32 / (rows - 1) as f32 * std::f32::consts::PI;
             for j in 0..cols {
@@ -244,9 +266,9 @@ impl Mesh {
 
     /// Surface nets over the distance field: one smooth, evenly spaced skin.
     fn skin(&mut self) -> Vec<[V3; 3]> {
-        const H: f32 = 0.026;
-        let lo = v(-0.455, 0.0, -0.57);
-        let (nx, ny, nz) = (36usize, 50, 46);
+        const H: f32 = 0.013;
+        let lo = v(-0.50, -0.42, -0.90);
+        let (nx, ny, nz) = (78usize, 139, 113);
         let at = |i: usize, j: usize, k: usize| lo + v(i as f32, j as f32, k as f32) * H;
         let id = |i: usize, j: usize, k: usize| (k * ny + j) * nx + i;
         let mut field = vec![0.0; nx * ny * nz];
@@ -284,7 +306,7 @@ impl Mesh {
                         let p = sum * (1.0 / n);
                         cell[id(i, j, k)] = points.len() as u32;
                         points.push(p);
-                        self.vert(p, grad(p), plumage(p) * 0.45, (0.0, 0.0), DOWN, 1.0, &body_weights(p));
+                        self.vert(p, grad(p), plumage(p) * 0.7, (0.0, 0.0), DOWN, 1.0, &body_weights(p));
                     }
                 }
             }
@@ -324,15 +346,15 @@ impl Mesh {
             cumulative.push(area);
         }
         let length = |p: V3| {
-            let head = smooth(0.68, 0.86, p.1 + 0.25 * (p.2 - 0.1));
-            let body = 0.098 + 0.035 * smooth(0.05, -0.2, p.2);
+            let head = smooth(0.80, 1.00, p.1 + 0.25 * (p.2 - 0.1));
+            let body = 0.088 + 0.030 * smooth(0.05, -0.2, p.2);
             let face = 0.030 + 0.030 * smooth(0.06, 0.34, (p - BEAK).len());
             body + (face - body) * head
         };
         let mut hash: std::collections::HashMap<(i32, i32, i32), Vec<V3>> = Default::default();
         const CELL: f32 = 0.05;
         let eyes = [eye_surface(1.0), eye_surface(-1.0)];
-        for _ in 0..130_000 {
+        for _ in 0..240_000 {
             let r = rng.f() * area;
             let t = tris[cumulative.partition_point(|&c| c < r).min(tris.len() - 1)];
             let (mut a, mut b) = (rng.f(), rng.f());
@@ -341,8 +363,8 @@ impl Mesh {
             }
             let p = t[0] + (t[1] - t[0]) * a + (t[2] - t[0]) * b;
             let len = length(p);
-            let gap = len * 0.27;
-            if eyes.iter().any(|e| (p - *e).len() < 0.047) || (p - v(0.0, 0.878, 0.470)).len() < 0.062 {
+            let gap = len * 0.225;
+            if eyes.iter().any(|e| (p - *e).len() < 0.047) || (p.2 > 0.33 && (p.0 / 0.064).hypot((p.1 - 1.065) / 0.098) < 1.0) {
                 continue;
             }
             let key = ((p.0 / CELL).floor() as i32, (p.1 / CELL).floor() as i32, (p.2 / CELL).floor() as i32);
@@ -377,7 +399,7 @@ impl Mesh {
             }
             let c = plumage(p) * shade;
             self.feather(
-                Strip { rows: &rows, cols: 3, curl: 0.22, len },
+                Strip { rows: &rows, cols: 5, curl: 0.22, len },
                 |_, t| c * (0.86 + 0.15 * t),
                 body_weights,
             );
@@ -391,7 +413,7 @@ impl Mesh {
         let out = v(1.0, 0.10, -0.25).perp(a);
         let b = out.cross(a); // towards the belly
         let b = if b.2 < 0.0 { -b } else { b };
-        const W: f32 = 0.215;
+        const W: f32 = 0.205;
 
         // Height of the folded wing over its own plane, so it hugs the flank.
         const NS: usize = 24;
@@ -401,7 +423,7 @@ impl Mesh {
             for (j, x) in row.iter_mut().enumerate() {
                 let (s, t) = (i as f32 / (NS - 1) as f32 * 1.1, j as f32 / (NT - 1) as f32 * 2.0 - 1.0);
                 let p = SHOULDER + a * (s * length) + b * (t * W);
-                let mut d = 0.3;
+                let mut d = 0.5;
                 while d > -0.03 && body(p + out * d) > 0.004 {
                     d -= 0.004;
                 }
@@ -454,7 +476,7 @@ impl Mesh {
                     let x = r as f32 / 11.0;
                     let (s, t) = (start + (end - start) * x, t0 + (t1 - t0) * x * x);
                     let half = 0.052 * (1.0 - 0.22 * primary) * (0.2 + 0.8 * (x * 4.0).min(1.0)) * (1.0 - 0.28 * x * x);
-                    (place(s, t, 0.020 - 0.013 * f).mirror(side), normal(s, t).mirror(side), half)
+                    (place(s, t, 0.036 - 0.012 * f).mirror(side), normal(s, t).mirror(side), half)
                 })
                 .collect();
             let blue = smooth(0.15, 0.3, f) * smooth(0.95, 0.6, f);
@@ -482,17 +504,17 @@ impl Mesh {
                 let rows: Vec<_> = (0..6)
                     .map(|k| {
                         let x = k as f32 / 5.0;
-                        let (s, t) = (s0 + 0.13 * r * t0 * t0 + len * x / length, t0 * (1.0 - 0.10 * x));
-                        let p = place(s, t, 0.024 - 0.016 * r * r + (0.004 + 0.012 * r * r) * x - 0.010 * (t0 * t0) * (1.0 - x));
+                        let (s, t) = (s0 + 0.24 * r * t0 * t0 + len * x / length, t0 * (1.0 - 0.10 * x));
+                        let p = place(s, t, 0.042 - 0.038 * r * r + (0.004 + 0.010 * r * r) * x - 0.016 * (t0 * t0) * (1.0 - x));
                         (p.mirror(side), (normal(s, t) + a * (0.2 * x)).norm().mirror(side), 0.040 * (1.15 - 0.4 * r) * (0.25 + 0.75 * (x * 2.5).min(1.0)))
                     })
                     .collect();
-                let blue = smooth(0.45, 0.0, r) * smooth(0.45, 0.8, g);
-                let c = teal.mix(hex(0x428794), r).mix(cobalt, blue) * (1.0 + 0.12 * rng.around());
+                let blue = smooth(0.60, 0.30, r) * smooth(0.45, 0.8, g);
+                let c = teal.mix(hex(0x428794), r).mix(plumage(rows[3].0), 0.75 * r * r).mix(cobalt, blue) * (1.0 + 0.12 * rng.around());
                 let hold = smooth(0.15, 0.9, r);
                 self.feather(
-                    Strip { rows: &rows, cols: 3, curl: 0.2, len },
-                    |u, x| c.mix(edge, 0.25 * u.abs() * (1.0 - blue)) * (0.78 + 0.26 * x),
+                    Strip { rows: &rows, cols: 5, curl: 0.2, len },
+                    |u, x| c.mix(edge, 0.25 * u.abs() * (1.0 - blue)) * (0.78 + 0.12 * r + (0.26 - 0.12 * r) * x),
                     |_| fan(g, hold),
                 );
             }
@@ -507,14 +529,17 @@ impl Mesh {
             let rank = 1.0 - (i / 2) as f32 / 5.0;
             let side = if i % 2 == 0 { 1.0 } else { -1.0 };
             let j = side * (rank * 0.92 + 0.08);
-            let len = 0.66 - 0.24 * rank;
+            let len = 0.60 - 0.18 * rank;
             let dir = (TAIL_DIR + v(j * 0.13, 0.0, 0.0)).norm();
-            let base = v(j * 0.045, 0.255, -0.345) + n * (0.042 - 0.016 * rank);
+            let base = v(j * 0.060, 0.110, -0.565) + n * (-0.030 - 0.016 * rank);
             let rows: Vec<_> = (0..10)
                 .map(|r| {
                     let x = r as f32 / 9.0;
-                    let half = 0.040 * (0.7 + 0.3 * (x * 3.0).min(1.0)) * (1.0 - 0.5 * x * x);
-                    (base + dir * (len * x) + n * (0.03 * x * x - 0.05 * rank * x), (n + v(j * 0.3, 0.0, 0.0)).norm(), half)
+                    let half = 0.048 * (0.7 + 0.3 * (x * 3.0).min(1.0)) * (1.0 - 0.5 * x * x);
+                    let mut p = base + dir * (len * x) + n * (0.02 * x * x - 0.05 * rank * x);
+                    // Lie on the root of the tail rather than in it.
+                    p = p + n * (0.010 + 0.014 * (1.0 - rank) - body(p)).max(0.0);
+                    (p, (n + v(j * 0.3, 0.0, 0.0)).norm(), half)
                 })
                 .collect();
             let x = (j + 1.0) / 2.0 * 4.0;
@@ -540,34 +565,34 @@ impl Mesh {
         };
         let x = v(1.0, 0.0, 0.0);
         let (horn, pale, skin) = (hex(0xd3a096), hex(0xe6bfb2), hex(0xbd8a80));
-        // Upper mandible: a deep, narrow hook.
+        // Upper mandible: a deep hook that starts at eye level, set into the face.
         self.tube(
-            &bezier(v(0.0, 0.899, 0.374), v(0.0, 0.931, 0.564), v(0.0, 0.758, 0.520), 22),
+            &bezier(v(0.0, 1.098, 0.325), v(0.0, 1.150, 0.512), v(0.0, 0.950, 0.436), 40),
             |t, _| {
-                let k = (1.0 - t.powf(1.7)).max(0.0).powf(0.75);
-                (0.003 + 0.066 * k, 0.003 + 0.078 * k)
+                let k = (1.0 - t.powf(1.9)).max(0.0).powf(0.72);
+                (0.003 + 0.070 * k, 0.003 + 0.076 * k)
             },
             x,
-            24,
+            40,
             HORN,
             |t, _| horn.mix(pale, smooth(0.1, 0.6, t)).mix(hex(0xc79a8e), smooth(0.8, 1.0, t)),
             one(HEAD),
         );
         // Lower mandible, mostly hidden until the beak opens.
         self.tube(
-            &bezier(v(0.0, 0.850, 0.357), v(0.0, 0.807, 0.458), v(0.0, 0.829, 0.485), 12),
-            |t, _| (0.057 * (1.0 - t * t).max(0.0).sqrt() + 0.006, 0.036 * (1.0 - t * t).max(0.0).sqrt() + 0.004),
+            &bezier(v(0.0, 1.026, 0.325), v(0.0, 0.984, 0.396), v(0.0, 1.022, 0.420), 20),
+            |t, _| (0.047 * (1.0 - t * t).max(0.0).sqrt() + 0.004, 0.038 * (1.0 - t * t).max(0.0).sqrt() + 0.003),
             x,
-            18,
+            28,
             HORN,
             |_, _| horn,
             one(JAW),
         );
-        self.ball(v(0.0, 0.838, 0.402), v(0.026, 0.011, 0.050), SKIN, |_| hex(0x8a5c58), one(JAW)); // tongue
+        self.ball(v(0.0, 1.028, 0.360), v(0.024, 0.012, 0.045), SKIN, |_| hex(0x8a5c58), one(JAW)); // tongue
         // Cere with nostrils.
         for s in [1.0, -1.0] {
-            self.ball(v(0.022 * s, 0.956, 0.424), v(0.030, 0.022, 0.026), SKIN, |_| skin.mix(pale, 0.35), one(HEAD));
-            self.ball(v(0.025 * s, 0.963, 0.450), v(0.0075, 0.0065, 0.006), SKIN, |_| hex(0x4a2c28), one(HEAD));
+            self.ball(v(0.028 * s, 1.166, 0.392), v(0.034, 0.022, 0.028), SKIN, |_| skin.mix(pale, 0.35), one(HEAD));
+            self.ball(v(0.031 * s, 1.173, 0.4175), v(0.0075, 0.0065, 0.006), SKIN, |_| hex(0x4a2c28), one(HEAD));
         }
         for (s, bone) in [(1.0, EYE_L), (-1.0, EYE_R)] {
             let c = eye_centre(s);
