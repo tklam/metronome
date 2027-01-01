@@ -184,6 +184,85 @@ def varint(n):
 STEP = 240  # time units in a quarter note
 
 
+def pack_metal_track(index):
+    """Create an original synthesized metal riff in the compact library format."""
+    style_index = index % 3
+    styles = ("Heavy metal", "Death metal", "Japanese neoclassical metal")
+    style = styles[style_index]
+    roots = (38, 40, 43, 45, 33, 35, 36, 41)
+    root = roots[(index // 3) % len(roots)]
+    tonic = root + (index % 5)
+    bpm = (118 + index % 17) if style_index == 0 else ((148 + index % 31) if style_index == 1 else (132 + index % 23))
+    bars = 48
+    scales = (
+        (0, 3, 5, 7, 10, 12, 15, 17),
+        (0, 1, 3, 5, 6, 10, 12, 13),
+        (0, 2, 3, 5, 7, 8, 11, 12),
+    )
+    scale = scales[(index // 3) % len(scales)]
+    riff = (0, 0, 3, 5, 7, 5, 3, 10)
+
+    notes = []
+    for bar in range(bars):
+        for eighth in range(8):
+            q = bar * 4 + eighth * 0.5
+            step = riff[(eighth + bar + index) % len(riff)]
+            pitch = tonic + scale[step % len(scale)] + (12 if bar % 8 >= 6 else 0)
+            notes.append((q, 0.42 if style_index != 1 else 0.32, pitch, 92 + index % 24, 1))
+
+            if eighth % 4 == 0:
+                bass_q = bar * 4 + eighth * 0.5
+                bass_step = riff[(eighth // 2 + bar) % len(riff)] % 5
+                bass = tonic - 12 + scale[bass_step]
+                notes.append((bass_q, 1.25 if style_index != 1 else 0.78, bass, 76, 1))
+
+            if bar % 4 == 3 and eighth == 6:
+                notes.append((q, 1.0, tonic + scale[7] + 12, 78, 2))
+
+    notes.sort(key=lambda n: n[0])
+    packed = bytearray()
+    packed += varint(1)
+    packed += varint(0)
+    packed += varint(round(60_000_000 / bpm))
+    packed += varint(len(notes))
+    last = 0
+    for q, length, pitch, velocity, family in notes:
+        start = round(q * STEP)
+        packed += varint(start - last)
+        packed += varint(max(1, round(length * STEP)))
+        packed += bytes([pitch, velocity, family << 4 | (index % 4)])
+        last = start
+
+    secs = bars * 4 * 60.0 / bpm
+    title_words = (
+        "Iron Circuit",
+        "Crimson Ascension",
+        "Black Anvil",
+        "Neon Requiem",
+        "Thousand Blades",
+        "Midnight Overture",
+        "Furnace Kingdom",
+        "Eclipse Engine",
+        "Silent Guillotine",
+        "Shattered Halo",
+    )
+    title = f"{title_words[index % len(title_words)]} {index + 1:03d}"
+    opus = ("Classic riff study" if style_index == 0 else
+            ("Blast-section study" if style_index == 1 else "Neoclassical lead study"))
+    return dict(
+        title=title,
+        composer="Metronome Originals",
+        opus=opus,
+        instruments="Electric guitar and bass",
+        style=style,
+        secs=round(secs),
+        licence="CC0 1.0 Universal",
+        by="Metronome project",
+        url="https://github.com/tklam/metronome",
+        notes=base64.b64encode(packed).decode(),
+    )
+
+
 def pack_notes(notes, tempos, instruments):
     first = notes[0][0]
     out = bytearray()
@@ -207,7 +286,7 @@ def pack_notes(notes, tempos, instruments):
 
 
 def pack():
-    out, credits = [], []
+    out, credits, original_credits = [], [], []
     counts = collections.Counter()
     for r in chosen():
         if len(out) >= TARGET:
@@ -246,13 +325,25 @@ def pack():
                         licence=r["terms"], by=who, url=url, notes=base64.b64encode(best[0]).decode()))
         credits.append(f"| {title} | {composer} | {who or 'see source'} | {r['terms']} | [source]({url}) |")
         counts[composer] += 1
+    original_tracks = [pack_metal_track(i) for i in range(100)]
+    out.extend(original_tracks)
+    for track in original_tracks:
+        original_credits.append(
+            f"| {track['title']} | Metronome Originals | Metronome project | CC0 1.0 Universal | "
+            "[project source](https://github.com/tklam/metronome) |"
+        )
     (ROOT / "web/music.json").write_text("[\n" + ",\n".join(json.dumps(x, ensure_ascii=False) for x in out) + "\n]\n")
     (ROOT / "MUSIC_CREDITS.md").write_text(
         "# Music credits\n\nThe compositions are in the public domain. The digital editions come from the "
         "[Mutopia Project](https://www.mutopiaproject.org/) and keep the licence their typesetter chose "
         "([details](https://www.mutopiaproject.org/legal.html)). Changes made here: MIDI converted to a compact note list, "
         "one movement kept where a piece has several, and instruments and tempo adjusted on playback.\n\n"
-        "| Piece | Composer | Edition by | Licence | |\n| --- | --- | --- | --- | --- |\n" + "\n".join(credits) + "\n")
+        "| Piece | Composer | Edition by | Licence | |\n| --- | --- | --- | --- | --- |\n" + "\n".join(credits) + "\n\n"
+        "## Original metal tracks\n\n"
+        "The 100 original heavy, death, and Japanese neoclassical-metal tracks are synthesized from procedural riff "
+        "patterns by this project and are dedicated under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). "
+        "They do not reproduce specific songs or copyrighted arrangements.\n\n"
+        "| Piece | Composer | Edition by | Licence | |\n| --- | --- | --- | --- | --- |\n" + "\n".join(original_credits) + "\n")
     print(len(out), "pieces,", round(sum(x["secs"] for x in out) / 3600, 1), "hours,", (ROOT / "web/music.json").stat().st_size // 1024, "KB")
     print(counts.most_common(), "no credit:", sum(not x["by"] for x in out))
 

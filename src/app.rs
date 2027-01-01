@@ -98,6 +98,8 @@ struct Track {
     composer: String,
     opus: String,
     instruments: String,
+    #[serde(default)]
+    style: String,
     secs: u32,
     licence: String,
     by: String,
@@ -853,7 +855,7 @@ impl App {
 
     /// Does a piece pass the search box and the composer menu?
     fn listed(&self, t: &Track) -> bool {
-        let words = format!("{} {} {} {}", t.title, t.composer, t.opus, t.instruments).to_lowercase();
+        let words = format!("{} {} {} {} {}", t.title, t.composer, t.opus, t.instruments, t.style).to_lowercase();
         (self.composer.is_empty() || t.composer == self.composer) && self.search.split_whitespace().all(|w| words.contains(w))
     }
 
@@ -900,7 +902,12 @@ impl App {
             let opus = if t.opus.is_empty() { String::new() } else { format!(", {}", t.opus) };
             self.text("now_by", &format!("{}{opus}", t.composer));
             let who = if t.by.is_empty() { "a Mutopia volunteer".into() } else { escape(&t.by) };
-            self.html("now_credit", &format!("Edition by {who}, <a href=\"{}\" target=\"_blank\" rel=\"noopener\">Mutopia Project</a>, {}", escape(&t.url), escape(&t.licence)));
+            let source = if t.url.contains("mutopiaproject.org") {
+                "Mutopia Project"
+            } else {
+                "project source"
+            };
+            self.html("now_credit", &format!("Edition by {who}, <a href=\"{}\" target=\"_blank\" rel=\"noopener\">{source}</a>, {}", escape(&t.url), escape(&t.licence)));
         }
     }
 
